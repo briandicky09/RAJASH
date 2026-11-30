@@ -7,8 +7,7 @@ export default function AppHeader({
   title,
   periodLabel = formatTanggalIndonesia('2026-11-10'),
   onOpenMobileMenu,
-  actionButton,
-  onOpenDataModeModal
+  actionButton
 }) {
   const { user, backendInfo } = useAuth();
   const isDemo = backendInfo?.isDemoFallback || user?.is_demo;
@@ -43,20 +42,17 @@ export default function AppHeader({
       </div>
 
       <div className="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
-        {/* Penanda Jelas Mode Data Simulasi vs API Live (Bagian 9 & 13 Master Prompt) */}
-        <button
-          type="button"
-          onClick={onOpenDataModeModal}
+        {/* Penanda Status Mode Data (Tampilan static / read-only) */}
+        <div
           className="rj-badge rj-badge-info border-0"
-          style={{ cursor: 'pointer', padding: '0.32rem 0.7rem' }}
-          title="Klik untuk melihat status integrasi API dan pengaturan data simulasi"
+          style={{ padding: '0.32rem 0.7rem', userSelect: 'none' }}
         >
           <Database size={13} weight="fill" />
           <span className="d-none d-md-inline">
             {isDemo ? 'Mode Simulasi Data Demo' : 'Terhubung API Backend'}
           </span>
           <span className="d-md-none">{isDemo ? 'Data Demo' : 'API Aktif'}</span>
-        </button>
+        </div>
 
         {actionButton}
 

@@ -112,10 +112,15 @@ export default function IncomePage() {
     let mineralGalon = 0;
     let roGalon = 0;
     items.forEach((i) => {
-      const isRO = (i.water_type || '').includes('RO');
-      const q = Number(i.quantity || 1);
-      if (isRO) roGalon += q;
-      else mineralGalon += q;
+      const hasRoBsFields = Number(i.ro_quantity || 0) > 0 || Number(i.bs_quantity || 0) > 0;
+      if (hasRoBsFields) {
+        roGalon += Number(i.ro_quantity || 0);
+        mineralGalon += Number(i.bs_quantity || 0);
+        return;
+      }
+      const qty = Number(i.quantity ?? 0);
+      if ((i.water_type || '').includes('RO')) roGalon += qty;
+      else mineralGalon += qty;
     });
 
     return {
@@ -282,7 +287,7 @@ const columns = [
         <div>
           <span className="fw-medium">{row.water_type || 'Air Mineral'}</span>
           <div className="font-tabular" style={{ fontSize: '0.76rem', color: 'var(--rj-text-secondary)' }}>
-            {row.quantity || 1} galon @ {formatRupiah(row.unit_price || 6000)}
+            {Number(row.quantity ?? 0)} galon @ {formatRupiah(row.unit_price ?? 0)}
           </div>
         </div>
     )
@@ -459,7 +464,7 @@ return (
                 {row.customer_name || 'Pelanggan Depot Langsung'}
               </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--rj-text-secondary)' }}>
-                  {row.water_type || 'Air Mineral'} - {row.quantity || 1} galon @ {formatRupiah(row.unit_price || 6000)}
+                  {row.water_type || 'Air Mineral'} - {Number(row.quantity ?? 0)} galon @ {formatRupiah(row.unit_price ?? 0)}
                 </div>
                 {row.description && (
                   <div className="mt-1" style={{ fontSize: '0.76rem', color: 'var(--rj-text-secondary)' }}>

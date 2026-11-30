@@ -20,6 +20,7 @@ import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import LoadingState from '../components/common/LoadingState';
 import ErrorState from '../components/common/ErrorState';
 import {
+  fetchExpenseCategories,
   fetchExpenses,
   checkDuplicateExpense,
   createExpense,
@@ -29,23 +30,14 @@ import { EXPENSE_CATEGORIES } from '../mocks/demoData';
 import { formatRupiah, formatTanggalIndonesia } from '../utils/formatters';
 import { useToast } from '../context/ToastContext';
 
-const CATEGORY_FILTER_OPTIONS = [
-  { value: 'ALL', label: 'Semua Kategori Biaya' },
-  ...EXPENSE_CATEGORIES.map((cat) => ({ value: cat, label: cat }))
-];
-
-const INITIAL_EXPENSE_FORM = {
-  date: '2026-11-10',
-  category: 'BBM Becak',
-  amount: 0,
-  description: ''
-};
+const DEFAULT_EXPENSE_DATE = '2026-10-22';
 
 export default function ExpensePage() {
   const { showToast } = useToast();
 
   // State Data & Filter
   const [items, setItems] = useState([]);
+  const [categories, setCategories] = useState(EXPENSE_CATEGORIES);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -56,13 +48,37 @@ export default function ExpensePage() {
 
   // State Modal Tambah Pengeluaran
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [formData, setFormData] = useState(INITIAL_EXPENSE_FORM);
+  const [formData, setFormData] = useState({
+    date: DEFAULT_EXPENSE_DATE,
+    category: EXPENSE_CATEGORIES[0] || '',
+    amount: 0,
+    description: ''
+  });
   const [formErrors, setFormErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // State Dialog Peringatan Duplikasi & Hapus
   const [duplicateAlert, setDuplicateAlert] = useState({ isOpen: false, matches: [] });
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const categoryFilterOptions = useMemo(
+    () => [
+      { value: 'ALL', label: 'Semua Kategori Biaya' },
+      ...categories.map((cat) => ({ value: cat, label: cat }))
+    ],
+    [categories]
+  );
+
+  const loadCategories = useCallback(async () => {
+    try {
+      const result = await fetchExpenseCategories();
+      if (result.items?.length) {
+        setCategories(result.items);
+      }
+    } catch {
+      // Pertahankan daftar default jika gagal mengambil kategori backend
+    }
+  }, []);
 
   const loadExpenses = useCallback(async () => {
     setIsLoading(true);
@@ -83,14 +99,21 @@ export default function ExpensePage() {
   }, [startDate, endDate, categoryFilter, searchQuery]);
 
   useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
+  useEffect(() => {
     loadExpenses();
   }, [loadExpenses]);
 
   useEffect(() => {
-    const handleReset = () => loadExpenses();
+    const handleReset = () => {
+      loadCategories();
+      loadExpenses();
+    };
     window.addEventListener('rajash:data-reset', handleReset);
     return () => window.removeEventListener('rajash:data-reset', handleReset);
-  }, [loadExpenses]);
+  }, [loadCategories, loadExpenses]);
 
   const metrics = useMemo(() => {
     const totalAmount = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
@@ -118,7 +141,12 @@ export default function ExpensePage() {
   }, [items]);
 
   const handleOpenAddModal = () => {
-    setFormData(INITIAL_EXPENSE_FORM);
+    setFormData({
+      date: DEFAULT_EXPENSE_DATE,
+      category: categories[0] || '',
+      amount: 0,
+      description: ''
+    });
     setFormErrors({});
     setIsFormOpen(true);
   };
@@ -328,7 +356,7 @@ export default function ExpensePage() {
               label="Kategori Pengeluaran"
               value={categoryFilter}
               onChange={setCategoryFilter}
-              options={CATEGORY_FILTER_OPTIONS}
+              options={categoryFilterOptions}
             />
           </div>
 
@@ -447,7 +475,7 @@ export default function ExpensePage() {
             }}
             error={formErrors.category}
           >
-            {EXPENSE_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
               </option>

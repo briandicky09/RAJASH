@@ -26,7 +26,8 @@ import {
   INITIAL_DEMO_EXPENSES,
   INITIAL_DEMO_RECEIVABLES,
   DEMO_AI_INSIGHT,
-  WATER_TYPES
+  WATER_TYPES,
+  EXPENSE_CATEGORIES
 } from '../mocks/demoData';
 
 const STORAGE_KEYS = {
@@ -646,6 +647,28 @@ export function resetDemoStore() {
   /* ==========================================================================
      4. PENGELUARAN OPERASIONAL (FR-EXP)
      ========================================================================== */
+  export async function fetchExpenseCategories() {
+    const mode = getDataModePreference();
+
+    if (mode !== 'demo') {
+      try {
+        const response = await apiRequest('/expense-categories', { method: 'GET' });
+        notifyBackendStatus(true);
+        const names = (response.data || [])
+          .map((item) => (typeof item === 'string' ? item : item?.name))
+          .filter(Boolean);
+        if (names.length > 0) {
+          return { items: names, is_demo: false };
+        }
+      } catch (err) {
+        if (mode === 'live') throw err;
+        notifyBackendStatus(false);
+      }
+    }
+
+    return { items: [...EXPENSE_CATEGORIES], is_demo: true };
+  }
+
   export async function fetchExpenses(filters = {}) {
     const { startDate = '', endDate = '', category = 'ALL', search = '' } = filters;
     const mode = getDataModePreference();
