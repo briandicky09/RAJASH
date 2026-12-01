@@ -9,7 +9,6 @@ import DashboardPage from './pages/DashboardPage';
 import IncomePage from './pages/IncomePage';
 import ExpensePage from './pages/ExpensePage';
 import ReceivablePage from './pages/ReceivablePage';
-import RecapitulationPage from './pages/RecapitulationPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -28,7 +27,6 @@ export default function App() {
               <Route path="/pemasukan" element={<IncomePage />} />
               <Route path="/pengeluaran" element={<ExpensePage />} />
               <Route path="/piutang" element={<ReceivablePage />} />
-              <Route path="/rekapitulasi" element={<RecapitulationPage />} />
             </Route>
 
             {/* Halaman 404 */}

@@ -5,7 +5,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Notebook,
-  ChartBar,
   SignOut,
   X
 } from '@phosphor-icons/react';
@@ -33,11 +32,6 @@ const NAV_ITEMS = [
     to: '/piutang',
     label: 'Piutang',
     icon: Notebook
-  },
-  {
-    to: '/rekapitulasi',
-    label: 'Rekapitulasi',
-    icon: ChartBar
   }
 ];
 

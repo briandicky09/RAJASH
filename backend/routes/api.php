@@ -5,7 +5,6 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\IncomeController;
 use App\Http\Controllers\Api\ReceivableController;
-use App\Http\Controllers\Api\RecapitulationController;
 use App\Models\ImportBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -50,9 +49,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/receivables', [ReceivableController::class, 'index']);
     Route::get('/receivables/{id}', [ReceivableController::class, 'show']);
     Route::post('/receivables/{id}/payments', [ReceivableController::class, 'storePayment']);
-
-    // Rekapitulasi Keuangan (FR-07)
-    Route::get('/recapitulation', [RecapitulationController::class, 'index']);
 
     // Riwayat Batch Import
     Route::get('/import-batches', function () {

@@ -5,11 +5,10 @@ import AppSidebar from './AppSidebar';
 import AppHeader from './AppHeader';
 
 const ROUTE_TITLES = {
-  '/dashboard': 'Dashboard Keuangan',
+  '/dashboard': 'Dashboard & Rekapitulasi',
   '/pemasukan': 'Pencatatan Pemasukan',
   '/pengeluaran': 'Pencatatan Pengeluaran',
-  '/piutang': 'Pengelolaan Piutang Pelanggan',
-  '/rekapitulasi': 'Rekapitulasi Keuangan'
+  '/piutang': 'Pengelolaan Piutang Pelanggan'
 };
 
 export default function ProtectedShell() {

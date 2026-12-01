@@ -29,6 +29,7 @@ import {
   WATER_TYPES,
   EXPENSE_CATEGORIES
 } from '../mocks/demoData';
+import { getWeekRange } from '../utils/formatters';
 
 const STORAGE_KEYS = {
   INCOMES: 'rajash_demo_incomes_v2',
@@ -110,6 +111,10 @@ export function resetDemoStore() {
       const clean = String(itemDate).slice(0, 10);
       if (periodType === 'daily' && date) {
         return clean === date;
+      }
+      if (periodType === 'weekly' && date) {
+        const { start, end } = getWeekRange(date);
+        return clean >= start && clean <= end;
       }
       if (periodType === 'monthly' && month) {
         return clean.startsWith(month);
@@ -318,6 +323,68 @@ export function resetDemoStore() {
       date
     });
 
+    let periodRange = { start: null, end: null };
+    if (periodType === 'daily') {
+      periodRange = { start: date, end: date };
+    } else if (periodType === 'weekly') {
+      periodRange = getWeekRange(date);
+    } else if (periodType === 'monthly') {
+      const [yr, mo] = String(month || '2026-11').split('-').map((n) => parseInt(n, 10));
+      const lastDay = new Date(yr, mo, 0).getDate();
+      periodRange = {
+        start: `${month}-01`,
+        end: `${month}-${String(lastDay).padStart(2, '0')}`
+      };
+    }
+
+    const matchDate = (itemDate) => {
+      if (!itemDate) return false;
+      const clean = String(itemDate).slice(0, 10);
+      if (periodType === 'daily') return clean === date;
+      if (periodType === 'weekly') return clean >= periodRange.start && clean <= periodRange.end;
+      if (periodType === 'monthly') return clean.startsWith(month);
+      return true;
+    };
+
+    const periodIncomes = incomes
+      .filter((i) => matchDate(i.date))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const periodExpenses = expenses
+      .filter((e) => matchDate(e.date))
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const periodReceivablePayments = [];
+    receivables.forEach((rcv) => {
+      (rcv.payments || []).forEach((pay) => {
+        if (matchDate(pay.date)) {
+          periodReceivablePayments.push({
+            id: pay.id,
+            date: pay.date,
+            payment_date: pay.date,
+            customer_name: rcv.customer_name,
+            receivable_id: rcv.id,
+            amount: Number(pay.amount || 0),
+            note: pay.note
+          });
+        }
+      });
+    });
+    periodReceivablePayments.sort((a, b) => b.date.localeCompare(a.date));
+
+    const expenseByCategoryMap = {};
+    periodExpenses.forEach((exp) => {
+      const cat = exp.category || 'Lainnya';
+      expenseByCategoryMap[cat] = (expenseByCategoryMap[cat] || 0) + Number(exp.amount || 0);
+    });
+
+    const expenseBreakdown = Object.entries(expenseByCategoryMap)
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        percentage: summary.totalExpenses > 0 ? Math.round((amount / summary.totalExpenses) * 100) : 0
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
     const combinedTransactions = [
       ...incomes.map((inc) => ({
         id: inc.id,
@@ -353,6 +420,11 @@ export function resetDemoStore() {
     return {
       summary,
       todaySummary,
+      periodRange,
+      periodIncomes,
+      periodExpenses,
+      periodReceivablePayments,
+      expenseBreakdown,
       recentTransactions: combinedTransactions.slice(0, 6),
       outstandingReceivables: activeReceivables.slice(0, 5),
       allActiveReceivables: activeReceivables,
@@ -362,21 +434,47 @@ export function resetDemoStore() {
     };
   }
 
-  function buildChartSeries(incomes, expenses, receivables, { periodType, month = '2026-11' }) {
+  function buildChartSeries(incomes, expenses, receivables, { periodType, month = '2026-11', date = '2026-11-10' }) {
     const dateSet = new Set();
-    incomes.forEach((i) => {
-      if (periodType === 'all' || String(i.date).startsWith(month)) dateSet.add(i.date);
-    });
-    expenses.forEach((e) => {
-      if (periodType === 'all' || String(e.date).startsWith(month)) dateSet.add(e.date);
-    });
-    receivables.forEach((r) => {
-      (r.payments || []).forEach((p) => {
-        if (periodType === 'all' || String(p.date).startsWith(month)) dateSet.add(p.date);
-      });
-    });
+    const weekRange = periodType === 'weekly' ? getWeekRange(date) : null;
 
-    const sortedDates = Array.from(dateSet).sort((a, b) => a.localeCompare(b)).slice(-7);
+    const matchesChartPeriod = (d) => {
+      const clean = String(d || '').slice(0, 10);
+      if (periodType === 'daily') return clean === date;
+      if (periodType === 'weekly' && weekRange) return clean >= weekRange.start && clean <= weekRange.end;
+      if (periodType === 'monthly') return clean.startsWith(month);
+      return true;
+    };
+
+    const hasActivity =
+      incomes.some((i) => matchesChartPeriod(i.date)) ||
+      expenses.some((e) => matchesChartPeriod(e.date)) ||
+      receivables.some((r) => (r.payments || []).some((p) => matchesChartPeriod(p.date)));
+
+    let sortedDates = [];
+    if (periodType === 'weekly' && weekRange && hasActivity) {
+      const [sy, sm, sd] = weekRange.start.split('-').map((n) => parseInt(n, 10));
+      for (let offset = 0; offset < 7; offset += 1) {
+        const dt = new Date(sy, sm - 1, sd + offset);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        sortedDates.push(`${y}-${m}-${day}`);
+      }
+    } else {
+      incomes.forEach((i) => {
+        if (matchesChartPeriod(i.date)) dateSet.add(i.date);
+      });
+      expenses.forEach((e) => {
+        if (matchesChartPeriod(e.date)) dateSet.add(e.date);
+      });
+      receivables.forEach((r) => {
+        (r.payments || []).forEach((p) => {
+          if (matchesChartPeriod(p.date)) dateSet.add(p.date);
+        });
+      });
+      sortedDates = Array.from(dateSet).sort((a, b) => a.localeCompare(b));
+    }
 
     return sortedDates.map((d) => {
       const dayCashSales = incomes
@@ -929,88 +1027,4 @@ export function resetDemoStore() {
     });
 
     return { data: updatedReceivable, is_demo: true };
-  }
-
-  /* ==========================================================================
-     6. REKAPITULASI (FR-REK)
-     ========================================================================== */
-  export async function fetchRecapitulation({ periodType = 'monthly', date = '2026-11-10', month = '2026-11' } = {}) {
-    const mode = getDataModePreference();
-
-    if (mode !== 'demo') {
-      try {
-        const response = await apiRequest('/recapitulation', {
-          method: 'GET',
-          params: { period_type: periodType, date, month }
-        });
-        notifyBackendStatus(true);
-        return { ...response.data, is_demo: false };
-      } catch (err) {
-        if (mode === 'live') throw err;
-        notifyBackendStatus(false);
-      }
-    }
-
-    await delay(200);
-    const { incomes, expenses, receivables } = loadDemoStore();
-
-    const summary = calculateFinancialSummary(incomes, expenses, receivables, {
-      periodType,
-      date,
-      month
-    });
-
-    const matchDate = (d) => {
-      const clean = String(d || '').slice(0, 10);
-      return periodType === 'daily' ? clean === date : clean.startsWith(month);
-    };
-
-    const periodIncomes = incomes.filter((i) => matchDate(i.date));
-    const periodExpenses = expenses.filter((e) => matchDate(e.date));
-
-    const periodReceivablePayments = [];
-    receivables.forEach((rcv) => {
-      (rcv.payments || []).forEach((pay) => {
-        if (matchDate(pay.date)) {
-          periodReceivablePayments.push({
-            id: pay.id,
-            date: pay.date,
-            customer_name: rcv.customer_name,
-            receivable_id: rcv.id,
-            amount: pay.amount,
-            note: pay.note
-          });
-        }
-      });
-    });
-
-    const expenseByCategoryMap = {};
-    periodExpenses.forEach((exp) => {
-      expenseByCategoryMap[exp.category] =
-        (expenseByCategoryMap[exp.category] || 0) + Number(exp.amount || 0);
-    });
-
-    const expenseBreakdown = Object.entries(expenseByCategoryMap)
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        percentage: summary.totalExpenses > 0 ? Math.round((amount / summary.totalExpenses) * 100) : 0
-      }))
-      .sort((a, b) => b.amount - a.amount);
-
-    const chartSeries = buildChartSeries(incomes, expenses, receivables, {
-      periodType,
-      month: periodType === 'daily' ? date.slice(0, 7) : month,
-      date
-    });
-
-    return {
-      summary,
-      periodIncomes,
-      periodExpenses,
-      periodReceivablePayments,
-      expenseBreakdown,
-      chartSeries,
-      is_demo: true
-    };
   }

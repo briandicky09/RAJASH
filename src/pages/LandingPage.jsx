@@ -70,7 +70,7 @@ const HERO_SIGNALS = [
     title: 'Ringkasan Keuntungan Usaha',
     copy: 'Uang dari penjualan tunai dan cicilan pelanggan minggu ini menjaga keuntungan bersih depot tetap positif.',
     ctaLabel: 'Lihat rekap keuangan',
-    ctaLink: '/rekapitulasi',
+    ctaLink: '/dashboard',
     bottomRightPill: {
       label: 'Uang masuk diterima',
       badge: 'Rp 1.880.000',
@@ -422,7 +422,7 @@ const FAQ_ITEMS = [
   {
     question: 'Apakah keuntungan usaha dan rekap keuangan dihitung otomatis?',
     answer:
-      'Ya. Di halaman Rekapitulasi, Anda cukup memilih tanggal atau bulan untuk melihat total uang kas diterima, pengeluaran per kategori, rincian penjualan air, daftar piutang, dan keuntungan bersih secara otomatis.'
+      'Ya. Di halaman Dashboard, Anda cukup memilih filter harian, mingguan, atau bulanan untuk melihat total uang kas diterima, pengeluaran per kategori, rincian penjualan air, daftar piutang, keuntungan bersih secara otomatis, serta mengunduh laporan PDF atau Excel.'
   },
   {
     question: 'Apakah RAJASH bisa dibuka lewat HP?',
@@ -1535,7 +1535,7 @@ export default function LandingPage() {
 
                   <div className="pt-2" data-reveal="fade-up" style={{ '--reveal-delay': '310ms' }}>
                     <Link
-                      to={isAuthenticated ? '/rekapitulasi' : '/login'}
+                      to={isAuthenticated ? '/dashboard' : '/login'}
                       className="wl-button"
                     >
                       Lihat Rekap Keuangan

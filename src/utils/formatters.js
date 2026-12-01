@@ -128,3 +128,51 @@ export function getDaysElapsed(dateStr, refDateStr = '2026-11-10') {
   return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
 }
 
+/**
+ * Hitung rentang minggu (Senin s.d. Minggu) secara timezone-safe untuk tanggal acuan YYYY-MM-DD
+ * @param {string} [dateStr='2026-11-10']
+ * @returns {{ start: string, end: string }}
+ */
+export function getWeekRange(dateStr = '2026-11-10') {
+  const clean = String(dateStr || '2026-11-10').slice(0, 10);
+  const parts = clean.split('-').map((n) => parseInt(n, 10));
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+    return { start: '2026-11-09', end: '2026-11-15' };
+  }
+
+  const [year, month, day] = parts;
+  const ref = new Date(year, month - 1, day);
+  const dayOfWeek = ref.getDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+  const startDate = new Date(year, month - 1, day + diffToMonday);
+  const endDate = new Date(
+    startDate.getFullYear(),
+    startDate.getMonth(),
+    startDate.getDate() + 6
+  );
+
+  const fmt = (dt) => {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  return {
+    start: fmt(startDate),
+    end: fmt(endDate)
+  };
+}
+
+/**
+ * Format rentang minggu menjadi "9 Nov 2026 - 15 Nov 2026"
+ * @param {string} [dateStr='2026-11-10']
+ * @returns {string}
+ */
+export function formatRentangMinggu(dateStr = '2026-11-10') {
+  const { start, end } = getWeekRange(dateStr);
+  return `${formatTanggalIndonesia(start, { shortMonth: true })} - ${formatTanggalIndonesia(end, { shortMonth: true })}`;
+}
+
+
