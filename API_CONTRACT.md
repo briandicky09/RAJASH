@@ -1,18 +1,34 @@
 # DOKUMEN KOORDINASI KONTRAK REST API (FRONTEND & BACKEND)
 ## Sistem Pengelolaan Keuangan dan Piutang UMKM RAJASH (A26-CS148)
 
-- **Frontend Developer:** Brian Dicky Vanka Andaraneva (React.js + Bootstrap 5)
-- **Backend Developer:** Reinald Oryza Apriancahya (Laravel + PHP + MySQL)
-- **Base URL Default:** `http://localhost:8000/api` (dapat dikonfigurasi melalui `VITE_API_BASE_URL` pada file `.env`)
+- **Frontend Developer:** Brian Dicky Vanka Andaraneva (React.js + Vite + Axios + Bootstrap 5)
+- **Backend Developer:** Reinald Oryza Apriancahya (Laravel + PHP + Sanctum)
+- **Base URL Default:** `http://rajash.test/api/v1` (Herd) atau `http://localhost:8000/api/v1` (Dev) — dikonfigurasi via `VITE_API_BASE_URL` pada file `.env` *(alias `/api/...` tetap dipertahankan untuk kompatibilitas balik)*
 - **Format Pertukaran Data:** JSON (`Accept: application/json`, `Content-Type: application/json`)
 - **Mekanisme Autentikasi:** Bearer Token (Laravel Sanctum) pada header `Authorization: Bearer <token>`
+- **Validasi Backend:** Menggunakan **Laravel `FormRequest`** (`App\Http\Requests\Api\*`) yang mengembalikan HTTP `422 Unprocessable Entity` dengan format standar Laravel (`{ "message": "...", "errors": { "field": ["..."] } }`).
+
+---
+
+## 0. Health Check
+- **Endpoint:** `GET /api/v1/health`
+- **Response 200 OK:**
+```json
+{
+  "status": "ok",
+  "service": "RAJASH Keuangan REST API",
+  "version": "v1",
+  "timestamp": "2026-12-01T12:00:00.000000Z"
+}
+```
 
 ---
 
 ## 1. Autentikasi Pengguna (FR-01)
 
 ### 1.1 Login Owner
-- **Endpoint:** `POST /api/auth/login`
+- **Endpoint:** `POST /api/v1/auth/login`
+- **FormRequest:** `LoginRequest` (`username` atau `email` wajib salah satu, `password` wajib string)
 - **Request Body:**
 ```json
 {
@@ -38,9 +54,9 @@
 }
 ```
 
-### 1.2 Logout Owner
-- **Endpoint:** `POST /api/auth/logout`
-- **Headers:** `Authorization: Bearer <token>`
+### 1.2 Profil Sesi & Logout Owner
+- **Profil Aktif:** `GET /api/v1/auth/me` (`Authorization: Bearer <token>`)
+- **Logout:** `POST /api/v1/auth/logout` (`Authorization: Bearer <token>`)
 - **Response 200 OK:**
 ```json
 {
@@ -50,12 +66,20 @@
 
 ---
 
-## 2. Dashboard Keuangan (FR-02 & FR-08)
+## 2. Dashboard & Rekapitulasi Keuangan Terpadu (FR-02, FR-07 & FR-08)
 
-- **Endpoint:** `GET /api/dashboard`
+Seluruh fungsi ringkasan Dashboard dan Rekapitulasi Keuangan digabung dalam satu endpoint terpadu:
+
+- **Endpoint:** `GET /api/v1/dashboard`
 - **Query Params:**
-  - `period_type`: `monthly` | `all`
-  - `month`: `YYYY-MM` (contoh: `2026-11`)
+  - `period_type`: `daily` | `weekly` | `monthly` | `all` (default: `monthly`)
+  - `date`: `YYYY-MM-DD` (digunakan saat `period_type = daily` atau sebagai tanggal acuan minggu Senin–Minggu saat `period_type = weekly`)
+  - `month`: `YYYY-MM` (digunakan saat `period_type = monthly`, contoh: `2026-11`)
+  - `data_source`: opsional (`ALL` atau sumber data tertentu)
+- **Prinsip Perhitungan:**
+  - `actualCashReceived = cashSales + receivablePaymentsReceived` (`BR-02`)
+  - `netCashProfit = actualCashReceived - totalExpenses` (`BR-04`)
+  - `netTransactionProfit = totalSalesTransaction - totalExpenses`
 - **Response 200 OK:**
 ```json
 {
@@ -71,9 +95,31 @@
       "netTransactionProfit": 788000,
       "totalUnpaidReceivables": 450000,
       "activeReceivablesCount": 4,
+      "periodUnpaidReceivables": 320000,
       "incomeCount": 9,
-      "expenseCount": 5
+      "expenseCount": 5,
+      "waterBreakdown": {
+        "mineralSales": 888000,
+        "roSales": 330000,
+        "mineralGalonCount": 148,
+        "roGalonCount": 42
+      }
     },
+    "todaySummary": {},
+    "periodRange": {
+      "start": "2026-11-01",
+      "end": "2026-11-30"
+    },
+    "periodIncomes": [],
+    "periodExpenses": [],
+    "periodReceivablePayments": [],
+    "expenseBreakdown": [
+      {
+        "category": "Pembelian Pasokan Air",
+        "amount": 250000,
+        "percentage": 58
+      }
+    ],
     "recentTransactions": [],
     "outstandingReceivables": [],
     "allActiveReceivables": [],
@@ -95,11 +141,12 @@
 ## 3. Pencatatan Pemasukan & Validasi Duplikasi (FR-03 & FR-06)
 
 ### 3.1 Daftar Riwayat Pemasukan
-- **Endpoint:** `GET /api/incomes`
+- **Endpoint:** `GET /api/v1/incomes`
 - **Query Params:** `start_date`, `end_date`, `payment_method` (`Tunai` | `Kredit`), `search`
 
 ### 3.2 Pemeriksaan Potensi Transaksi Ganda (FR-06)
-- **Endpoint:** `POST /api/incomes/check-duplicate`
+- **Endpoint:** `POST /api/v1/incomes/check-duplicate`
+- **FormRequest:** `CheckDuplicateIncomeRequest` (`date`, `amount`, `customer_name`)
 - **Request Body:**
 ```json
 {
@@ -127,9 +174,10 @@
 }
 ```
 
-### 3.3 Tambah Transaksi Pemasukan
-- **Endpoint:** `POST /api/incomes`
-- **Request Body:**
+### 3.3 Tambah & Hapus Transaksi Pemasukan
+- **Tambah:** `POST /api/v1/incomes` (**FormRequest:** `StoreIncomeRequest`)
+- **Hapus:** `DELETE /api/v1/incomes/{id}`
+- **Request Body (`POST`):**
 ```json
 {
   "date": "2026-11-10",
@@ -145,21 +193,22 @@
 
 ## 4. Pencatatan Pengeluaran Operasional (FR-04)
 
-- **Endpoint Daftar:** `GET /api/expenses` (`start_date`, `end_date`, `category`, `search`)
-- **Endpoint Tambah:** `POST /api/expenses`
-  - Kategori wajib salah satu dari: `BBM Becak`, `Servis Kendaraan`, `Penggantian Oli`, `Perbaikan Ban`, `Pembelian Pasokan Air`, `Lainnya`.
-- **Endpoint Hapus:** `DELETE /api/expenses/{id}`
+- **Daftar Kategori:** `GET /api/v1/expense-categories`
+- **Endpoint Daftar:** `GET /api/v1/expenses` (`start_date`, `end_date`, `category`, `search`)
+- **Endpoint Tambah:** `POST /api/v1/expenses` (**FormRequest:** `StoreExpenseRequest`)
+  - Kategori wajib salah satu dari kategori terdaftar (`BBM Becak`, `Servis Kendaraan`, `Penggantian Oli`, `Perbaikan Ban`, `Pembelian Pasokan Air`, `Lainnya`).
+- **Endpoint Hapus:** `DELETE /api/v1/expenses/{id}`
 
 ---
 
 ## 5. Pengelolaan Piutang & Pembayaran Bertahap/Penuh (FR-05)
 
-### 5.1 Daftar Piutang Pelanggan
-- **Endpoint:** `GET /api/receivables`
-- **Query Params:** `status` (`Belum Lunas` | `Lunas`), `start_date`, `end_date`, `search`
+### 5.1 Daftar & Detail Piutang Pelanggan
+- **Daftar:** `GET /api/v1/receivables` (`status` [`Belum Lunas` | `Lunas`], `start_date`, `end_date`, `search`)
+- **Detail:** `GET /api/v1/receivables/{id}`
 
 ### 5.2 Catat Pembayaran Piutang
-- **Endpoint:** `POST /api/receivables/{id}/payments`
+- **Endpoint:** `POST /api/v1/receivables/{id}/payments` (**FormRequest:** `StoreReceivablePaymentRequest`)
 - **Request Body:**
 ```json
 {
@@ -169,21 +218,5 @@
 }
 ```
 - **Aturan Validasi Backend:**
-  - `amount > 0` dan `amount <= remaining_amount`
-  - Jika `remaining_amount - amount == 0`, status berubah menjadi `"Lunas"`.
-
----
-
-## 6. Rekapitulasi Keuangan Harian & Bulanan (FR-07)
-
-- **Endpoint:** `GET /api/recapitulation`
-- **Query Params:**
-  - `period_type`: `daily` | `monthly`
-  - `date`: `YYYY-MM-DD` (saat `period_type = daily`)
-  - `month`: `YYYY-MM` (saat `period_type = monthly`)
-- **Prinsip Perhitungan:**
-  - Memisahkan `cashSales` (Penjualan Tunai), `creditSales` (Penjualan Kredit / Piutang Baru), dan `receivablePaymentsReceived` (Pembayaran Piutang yang Diterima).
-  - `actualCashReceived = cashSales + receivablePaymentsReceived`
-  - `netCashProfit = actualCashReceived - totalExpenses`
-  - `netTransactionProfit = (cashSales + creditSales) - totalExpenses`
-
+  - `amount >= 1` dan `amount <= remaining_amount`
+  - Jika `remaining_amount - amount == 0`, status otomatis berubah menjadi `"Lunas"`.

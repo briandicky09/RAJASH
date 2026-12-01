@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\CheckDuplicateIncomeRequest;
+use App\Http\Requests\Api\StoreIncomeRequest;
 use App\Models\Income;
 use App\Models\Receivable;
 use Carbon\Carbon;
@@ -50,16 +52,13 @@ class IncomeController extends Controller
         ], 200);
     }
 
-    public function checkDuplicate(Request $request)
+    public function checkDuplicate(CheckDuplicateIncomeRequest $request)
     {
-        $request->validate([
-            'date' => 'required|date',
-            'amount' => 'required|numeric',
-        ]);
+        $validated = $request->validated();
 
-        $date = Carbon::parse($request->date)->format('Y-m-d');
-        $customerName = trim($request->customer_name ?? '');
-        $amount = (float) $request->amount;
+        $date = Carbon::parse($validated['date'])->format('Y-m-d');
+        $customerName = trim($validated['customer_name'] ?? '');
+        $amount = (float) $validated['amount'];
 
         $query = Income::whereDate('date', $date)
             ->where('amount', $amount);
@@ -81,22 +80,9 @@ class IncomeController extends Controller
         ], 200);
     }
 
-    public function store(Request $request)
+    public function store(StoreIncomeRequest $request)
     {
-        $validated = $request->validate([
-            'date' => 'required|date',
-            'customer_name' => 'nullable|string|max:255',
-            'water_type' => 'nullable|string|max:100',
-            'ro_quantity' => 'nullable|numeric|min:0',
-            'bs_quantity' => 'nullable|numeric|min:0',
-            'ro_price' => 'nullable|numeric|min:0',
-            'bs_price' => 'nullable|numeric|min:0',
-            'quantity' => 'nullable|numeric|min:0',
-            'unit_price' => 'nullable|numeric|min:0',
-            'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|string|in:Tunai,Kredit',
-            'description' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $dateFormatted = Carbon::parse($validated['date'])->format('Ymd');
         $randomSuffix = strtoupper(Str::random(4));

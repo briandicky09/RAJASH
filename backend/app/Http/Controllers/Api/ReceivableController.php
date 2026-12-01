@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\StoreReceivablePaymentRequest;
 use App\Models\Receivable;
 use App\Models\ReceivablePayment;
 use Carbon\Carbon;
@@ -59,15 +60,11 @@ class ReceivableController extends Controller
         ], 200);
     }
 
-    public function storePayment(Request $request, $id)
+    public function storePayment(StoreReceivablePaymentRequest $request, $id)
     {
         $receivable = Receivable::findOrFail($id);
 
-        $validated = $request->validate([
-            'amount' => 'required|numeric|min:1',
-            'payment_date' => 'required|date',
-            'note' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $amount = (float) $validated['amount'];
         $remaining = (float) $receivable->remaining_amount;

@@ -1,14 +1,21 @@
+import axios from 'axios';
+
 /**
  * REST API Client - Sistem Pengelolaan Keuangan & Piutang UMKM RAJASH
- * Menangani komunikasi HTTP JSON dengan Backend Laravel (Reinald Oryza Apriancahya),
- * lengkap dengan pengelolaan token Bearer, penanganan sesi berakhir (401),
- * dan ekstraksi pesan validasi Laravel (422 Unprocessable Entity).
+ * Menggunakan Axios dengan interceptor token Bearer (Laravel Sanctum),
+ * penanganan sesi berakhir (401), dan ekstraksi validasi Laravel (422 Unprocessable Entity).
  */
 
-const DEFAULT_API_BASE_URL =
-  typeof window !== 'undefined' && window.location.hostname.endsWith('.test')
-    ? `${window.location.origin}/api`
-    : import.meta.env.VITE_API_BASE_URL || 'http://rajash.test/api';
+const isSameOriginHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname.endsWith('.test') ||
+    ((window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
+      !['5173', '5174'].includes(window.location.port)));
+
+const DEFAULT_API_BASE_URL = isSameOriginHost
+  ? `${window.location.origin}/api/v1`
+  : import.meta.env.VITE_API_BASE_URL || 'http://rajash.test/api/v1';
+
 const AUTH_TOKEN_KEY = 'rajash_auth_token';
 const AUTH_USER_KEY = 'rajash_auth_user';
 const DATA_MODE_KEY = 'rajash_data_mode'; // 'auto' | 'demo' | 'live'
@@ -62,84 +69,89 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Eksekusi request HTTP ke REST API Laravel
- * @param {string} endpoint - contoh: '/incomes'
- * @param {RequestInit & { params?: Record<string, string|number|undefined> }} options
- */
-export async function apiRequest(endpoint, options = {}) {
-  const { params, headers = {}, body, ...restOptions } = options;
-
-  const url = new URL(`${getApiBaseUrl()}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`);
-  if (params && typeof params === 'object') {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        url.searchParams.append(key, String(value));
-      }
-    });
-  }
-
-  const token = getStoredToken();
-  const requestHeaders = {
+export const apiClient = axios.create({
+  timeout: 5000,
+  headers: {
     Accept: 'application/json',
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...headers
-  };
+    'Content-Type': 'application/json'
+  }
+});
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5000);
+apiClient.interceptors.request.use((config) => {
+  config.baseURL = getApiBaseUrl();
+  const token = getStoredToken();
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
-  try {
-    const response = await fetch(url.toString(), {
-      ...restOptions,
-      headers: requestHeaders,
-      body: body && typeof body === 'object' ? JSON.stringify(body) : body,
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
+apiClient.interceptors.response.use(
+  (response) => response.data,
+  (error) => {
+    if (error.response) {
+      const { status, data: payload } = error.response;
 
-    let payload = null;
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      payload = await response.json();
-    }
-
-    if (!response.ok) {
-      if (response.status === 401) {
+      if (status === 401) {
         clearStoredAuth();
         window.dispatchEvent(new CustomEvent('rajash:unauthorized'));
-        throw new ApiError(
-          payload?.message || 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          401
+        return Promise.reject(
+          new ApiError(
+            payload?.message || 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+            401
+          )
         );
       }
 
-      if (response.status === 422) {
-        throw new ApiError(
-          payload?.message || 'Data yang dimasukkan belum sesuai ketentuan validasi.',
-          422,
-          payload?.errors || null
+      if (status === 422) {
+        return Promise.reject(
+          new ApiError(
+            payload?.message || 'Data yang dimasukkan belum sesuai ketentuan validasi.',
+            422,
+            payload?.errors || null
+          )
         );
       }
 
-      throw new ApiError(
-        payload?.message || `Terjadi kesalahan pada server (Kode: ${response.status}).`,
-        response.status
+      return Promise.reject(
+        new ApiError(
+          payload?.message || `Terjadi kesalahan pada server (Kode: ${status}).`,
+          status
+        )
       );
     }
 
-    return payload;
-  } catch (err) {
-    clearTimeout(timeoutId);
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    throw new ApiError(
-      'Tidak dapat terhubung ke server API backend.',
-      0,
-      null,
-      true
+    return Promise.reject(
+      new ApiError('Tidak dapat terhubung ke server API backend.', 0, null, true)
     );
   }
+);
+
+/**
+ * Eksekusi request HTTP ke REST API Laravel via Axios
+ * @param {string} endpoint - contoh: '/incomes'
+ * @param {{ method?: string, params?: Record<string, any>, body?: any, headers?: Record<string, string> }} options
+ */
+export async function apiRequest(endpoint, options = {}) {
+  const { params, headers = {}, body, method = 'GET', ...restOptions } = options;
+
+  let cleanParams;
+  if (params && typeof params === 'object') {
+    cleanParams = {};
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        cleanParams[key] = String(value);
+      }
+    });
+  }
+
+  return apiClient.request({
+    url: endpoint.startsWith('/') ? endpoint : `/${endpoint}`,
+    method,
+    params: cleanParams,
+    data: body,
+    headers,
+    ...restOptions
+  });
 }

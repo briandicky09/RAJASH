@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\StoreExpenseRequest;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class ExpenseController extends Controller
 {
@@ -58,16 +58,9 @@ class ExpenseController extends Controller
         ], 200);
     }
 
-    public function store(Request $request)
+    public function store(StoreExpenseRequest $request)
     {
-        $validCategories = ExpenseCategory::pluck('name')->toArray();
-
-        $validated = $request->validate([
-            'date' => 'required|date',
-            'category' => ['required', 'string', Rule::in($validCategories)],
-            'amount' => 'required|numeric|min:1',
-            'description' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $dateFormatted = Carbon::parse($validated['date'])->format('Ymd');
         $randomSuffix = strtoupper(Str::random(4));

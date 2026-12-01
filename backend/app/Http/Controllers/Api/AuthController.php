@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\LoginRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -10,25 +11,15 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(LoginRequest $request)
     {
-        $request->validate([
-            'password' => 'required|string',
-        ]);
-
-        $identifier = $request->input('username') ?? $request->input('email');
-
-        if (!$identifier) {
-            throw ValidationException::withMessages([
-                'username' => ['Username atau Email harus diisi.'],
-            ]);
-        }
+        $identifier = $request->identifier();
 
         $user = User::where('username', $identifier)
             ->orWhere('email', $identifier)
             ->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user || !Hash::check($request->validated('password'), $user->password)) {
             throw ValidationException::withMessages([
                 'username' => ['Kredensial login yang Anda masukkan tidak valid.'],
             ]);
