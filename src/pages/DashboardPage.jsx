@@ -6,9 +6,9 @@ import {
   Wallet,
   Notebook,
   Plus,
-  ArrowRight,
   Info,
   Drop,
+  TrendUp,
   DownloadSimple,
   CaretDown,
   FilePdf,
@@ -16,13 +16,12 @@ import {
 } from '@phosphor-icons/react';
 import PageContainer from '../components/layout/PageContainer';
 import SummaryCard from '../components/common/SummaryCard';
-import FinancialBarChart from '../components/common/FinancialBarChart';
+import FinancialLineChart from '../components/common/FinancialLineChart';
 import ReceivableReminderCard from '../components/common/ReceivableReminderCard';
 import DataTable from '../components/common/DataTable';
 import StatusBadge from '../components/common/StatusBadge';
 import LoadingState from '../components/common/LoadingState';
 import ErrorState from '../components/common/ErrorState';
-import EmptyState from '../components/common/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { fetchDashboardData } from '../services/financeService';
@@ -496,129 +495,64 @@ export default function DashboardPage() {
             />
           </section>
 
-          {/* Row 1: Grafik Tren Arus Kas & Piutang Belum Lunas */}
+          {/* Row 1: Grafik Tren Arus Kas & Jumlah Masing-Masing Jenis Air Terjual */}
           <div className="row g-4">
             <div className="col-12 col-lg-7">
-              <div className="rj-card h-100 p-3 p-md-4">
-                <div className="mb-3">
-                  <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                    Grafik Tren Arus Kas
-                  </h3>
-                  <p
-                    className="mb-0 mt-1"
-                    style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
-                  >
-                    Perbandingan kas diterima, penjualan kredit, dan pengeluaran ({periodDisplayLabel}).
-                  </p>
-                </div>
-
-                <FinancialBarChart series={data?.chartSeries || []} />
-              </div>
-            </div>
-
-            <div className="col-12 col-lg-5">
               <div className="rj-card h-100 p-3 p-md-4 d-flex flex-column justify-content-between">
                 <div>
-                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                    <div style={{ minWidth: 0, flex: '1 1 180px' }}>
-                      <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                        Piutang Belum Lunas
-                      </h3>
-                      <p
-                        className="mb-0 mt-1"
-                        style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
-                      >
-                        Daftar pelanggan yang masih memiliki sisa tagihan kredit.
-                      </p>
-                    </div>
-                    <Link
-                      to="/piutang"
-                      className="btn-rj-secondary py-1 px-2 text-decoration-none flex-shrink-0"
-                      style={{ fontSize: '0.78rem' }}
+                  <div className="mb-3">
+                    <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+                      Grafik Time Series Arus Kas
+                    </h3>
+                    <p
+                      className="mb-0 mt-1"
+                      style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
                     >
-                      <span>Kelola Piutang</span>
-                      <ArrowRight size={13} weight="bold" />
-                    </Link>
+                      Tren harian kas diterima, penjualan kredit, dan pengeluaran ({periodDisplayLabel}).
+                    </p>
                   </div>
 
-                  {!data?.outstandingReceivables ||
-                  data.outstandingReceivables.length === 0 ? (
-                    <EmptyState
-                      title="Tidak Ada Piutang Aktif"
-                      description="Seluruh tagihan pelanggan saat ini telah lunas."
-                    />
-                  ) : (
-                    <div className="d-flex flex-column gap-2">
-                      {data.outstandingReceivables.map((item) => (
-                        <div
-                          key={item.id}
-                          className="p-3 d-flex flex-wrap align-items-center justify-content-between gap-2"
-                          style={{
-                            backgroundColor: 'var(--rj-pale-blue)',
-                            border: '1px solid var(--rj-border)',
-                            borderRadius: '10px'
-                          }}
-                        >
-                          <div style={{ minWidth: 0, flex: '1 1 140px' }}>
-                            <div
-                              className="fw-semibold text-truncate"
-                              style={{ fontSize: '0.875rem', color: 'var(--rj-text-primary)' }}
-                            >
-                              {item.customer_name}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: '0.75rem',
-                                color: 'var(--rj-text-secondary)'
-                              }}
-                            >
-                              Transaksi {formatTanggalIndonesia(item.transaction_date)}
-                            </div>
-                          </div>
-
-                          <div className="text-sm-end flex-shrink-0">
-                            <div
-                              className="font-tabular fw-bold"
-                              style={{ fontSize: '0.885rem', color: 'var(--rj-text-primary)' }}
-                            >
-                              {formatRupiah(item.remaining_amount)}
-                            </div>
-                            <StatusBadge status={item.status} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <FinancialLineChart series={data?.chartSeries || []} />
                 </div>
 
+                {/* Informasi Estimasi Kebutuhan/Penjualan Besok (Tampilan UI) */}
                 <div
-                  className="mt-3 pt-3 d-flex flex-wrap align-items-center justify-content-between gap-2"
-                  style={{ borderTop: '1px solid var(--rj-border)', fontSize: '0.82rem' }}
+                  className="mt-3 pt-3"
+                  style={{ borderTop: '1px solid var(--rj-border)' }}
                 >
-                  <span style={{ color: 'var(--rj-text-secondary)' }}>
-                    Total Sisa Piutang Belum Lunas:
-                  </span>
-                  <strong className="font-tabular" style={{ fontSize: '0.925rem' }}>
-                    {formatRupiah(summary.totalUnpaidReceivables)}
-                  </strong>
+                  <div
+                    className="px-3 py-2 d-flex flex-wrap align-items-center gap-2"
+                    style={{
+                      backgroundColor: 'var(--rj-primary-subtle)',
+                      border: '1px solid var(--rj-primary-border)',
+                      borderRadius: '10px',
+                      fontSize: '0.835rem'
+                    }}
+                  >
+                    <TrendUp
+                      size={17}
+                      weight="bold"
+                      style={{ color: 'var(--rj-primary)', flexShrink: 0 }}
+                    />
+                    <span style={{ color: 'var(--rj-text-primary)' }}>
+                      <strong>Estimasi besok:</strong> 45 galon mineral, 15 galon RO
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Row 2: Penjualan per Jenis Air & Rincian Pengeluaran Operasional */}
-          <div className="row g-4">
             <div className="col-12 col-lg-5">
               <div className="rj-card h-100 p-3 p-md-4 d-flex flex-column justify-content-between">
                 <div>
                   <h3 className="mb-1" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                    Penjualan Berdasarkan Jenis Air
+                    Jumlah Jenis Air Terjual
                   </h3>
                   <p
                     className="mb-3"
                     style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
                   >
-                    Rincian kuantitas galon dan omzet penjualan ({periodRangeText}).
+                    Rincian kuantitas galon terjual dan omzet per jenis air ({periodRangeText}).
                   </p>
 
                   <div className="row g-2 mb-3">
@@ -626,23 +560,27 @@ export default function DashboardPage() {
                       <div
                         className="p-3 h-100"
                         style={{
-                          backgroundColor: 'var(--rj-bg)',
+                          backgroundColor: 'var(--rj-pale-blue)',
                           border: '1px solid var(--rj-border)',
                           borderRadius: '10px'
                         }}
                       >
-                        <div className="d-flex align-items-center gap-1 mb-1">
+                        <div className="d-flex align-items-center gap-1 mb-2">
                           <Drop size={15} style={{ color: 'var(--rj-primary)' }} weight="fill" />
                           <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>Air Mineral</span>
                         </div>
                         <div
                           className="font-tabular fw-bold"
-                          style={{ fontSize: '1.05rem', overflowWrap: 'anywhere' }}
+                          style={{ fontSize: '1.25rem', color: 'var(--rj-text-primary)', lineHeight: 1.2 }}
                         >
-                          {formatRupiah(waterBreakdown.mineralSales)}
+                          {waterBreakdown.mineralGalonCount || 0}{' '}
+                          <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>galon</span>
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--rj-text-secondary)' }}>
-                          {waterBreakdown.mineralGalonCount || 0} galon terjual
+                        <div
+                          className="font-tabular mt-1"
+                          style={{ fontSize: '0.78rem', color: 'var(--rj-text-secondary)' }}
+                        >
+                          Omzet: <strong style={{ color: 'var(--rj-text-primary)' }}>{formatRupiah(waterBreakdown.mineralSales)}</strong>
                         </div>
                       </div>
                     </div>
@@ -651,23 +589,27 @@ export default function DashboardPage() {
                       <div
                         className="p-3 h-100"
                         style={{
-                          backgroundColor: 'var(--rj-bg)',
+                          backgroundColor: 'var(--rj-pale-blue)',
                           border: '1px solid var(--rj-border)',
                           borderRadius: '10px'
                         }}
                       >
-                        <div className="d-flex align-items-center gap-1 mb-1">
+                        <div className="d-flex align-items-center gap-1 mb-2">
                           <Drop size={15} style={{ color: '#1D4ED8' }} weight="fill" />
                           <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>Air RO</span>
                         </div>
                         <div
                           className="font-tabular fw-bold"
-                          style={{ fontSize: '1.05rem', overflowWrap: 'anywhere' }}
+                          style={{ fontSize: '1.25rem', color: 'var(--rj-text-primary)', lineHeight: 1.2 }}
                         >
-                          {formatRupiah(waterBreakdown.roSales)}
+                          {waterBreakdown.roGalonCount || 0}{' '}
+                          <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>galon</span>
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--rj-text-secondary)' }}>
-                          {waterBreakdown.roGalonCount || 0} galon terjual
+                        <div
+                          className="font-tabular mt-1"
+                          style={{ fontSize: '0.78rem', color: 'var(--rj-text-secondary)' }}
+                        >
+                          Omzet: <strong style={{ color: 'var(--rj-text-primary)' }}>{formatRupiah(waterBreakdown.roSales)}</strong>
                         </div>
                       </div>
                     </div>
@@ -678,6 +620,12 @@ export default function DashboardPage() {
                   className="pt-3 d-flex flex-column gap-1"
                   style={{ borderTop: '1px solid var(--rj-border)', fontSize: '0.8rem' }}
                 >
+                  <div className="d-flex justify-content-between align-items-center gap-2">
+                    <span style={{ color: 'var(--rj-text-secondary)' }}>Total Galon Terjual:</span>
+                    <span className="font-tabular fw-bold" style={{ color: 'var(--rj-text-primary)' }}>
+                      {(waterBreakdown.mineralGalonCount || 0) + (waterBreakdown.roGalonCount || 0)} galon
+                    </span>
+                  </div>
                   <div className="d-flex justify-content-between align-items-center gap-2">
                     <span style={{ color: 'var(--rj-text-secondary)' }}>Penjualan Tunai:</span>
                     <span className="font-tabular fw-semibold">{formatRupiah(summary.cashSales)}</span>
@@ -700,92 +648,94 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
+          </div>
 
-            <div className="col-12 col-lg-7">
-              <div className="rj-card h-100 p-3 p-md-4 d-flex flex-column justify-content-between">
+          {/* Row 2: Rincian Pengeluaran Operasional */}
+          <section aria-label="Rincian pengeluaran operasional">
+            <div className="rj-card p-3 p-md-4">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div>
                   <h3 className="mb-1" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
                     Rincian Pengeluaran Operasional
                   </h3>
                   <p
-                    className="mb-3"
+                    className="mb-0"
                     style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
                   >
                     Komposisi biaya operasional per kategori pada periode {periodRangeText}.
                   </p>
-
-                  {!data?.expenseBreakdown || data.expenseBreakdown.length === 0 ? (
-                    <div
-                      className="p-4 text-center"
-                      style={{
-                        backgroundColor: 'var(--rj-bg)',
-                        border: '1px solid var(--rj-border)',
-                        borderRadius: '10px',
-                        fontSize: '0.82rem',
-                        color: 'var(--rj-text-secondary)'
-                      }}
-                    >
-                      Tidak ada pengeluaran pada periode ini.
-                    </div>
-                  ) : (
-                    <div className="d-flex flex-column gap-2">
-                      {data.expenseBreakdown.map((item) => (
-                        <div
-                          key={item.category}
-                          className="p-2 px-3"
-                          style={{
-                            backgroundColor: 'var(--rj-white)',
-                            border: '1px solid var(--rj-border)',
-                            borderRadius: '10px',
-                            fontSize: '0.82rem'
-                          }}
-                        >
-                          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                            <span className="fw-semibold" style={{ color: 'var(--rj-text-primary)' }}>
-                              {item.category}
-                            </span>
-                            <div className="d-flex align-items-center gap-2 font-tabular ms-auto">
-                              <span style={{ color: 'var(--rj-text-secondary)' }}>
-                                ({item.percentage}%)
-                              </span>
-                              <span className="fw-bold">{formatRupiah(item.amount)}</span>
-                            </div>
-                          </div>
-                          <div
-                            style={{
-                              height: '5px',
-                              borderRadius: '999px',
-                              backgroundColor: 'var(--rj-bg)',
-                              overflow: 'hidden'
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: `${Math.min(100, Math.max(2, Number(item.percentage || 0)))}%`,
-                                height: '100%',
-                                backgroundColor: 'var(--rj-primary)',
-                                borderRadius: '999px'
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
-
-                <div
-                  className="mt-3 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
-                  style={{ borderTop: '1px solid var(--rj-border)', fontSize: '0.82rem' }}
-                >
-                  <span style={{ color: 'var(--rj-text-secondary)' }}>Total Biaya Operasional:</span>
+                <div className="text-sm-end">
+                  <span style={{ fontSize: '0.78rem', color: 'var(--rj-text-secondary)' }}>
+                    Total Biaya Operasional:{' '}
+                  </span>
                   <strong className="font-tabular" style={{ fontSize: '0.95rem' }}>
                     {formatRupiah(summary.totalExpenses)}
                   </strong>
                 </div>
               </div>
+
+              {!data?.expenseBreakdown || data.expenseBreakdown.length === 0 ? (
+                <div
+                  className="p-4 text-center"
+                  style={{
+                    backgroundColor: 'var(--rj-bg)',
+                    border: '1px solid var(--rj-border)',
+                    borderRadius: '10px',
+                    fontSize: '0.82rem',
+                    color: 'var(--rj-text-secondary)'
+                  }}
+                >
+                  Tidak ada pengeluaran pada periode ini.
+                </div>
+              ) : (
+                <div className="row g-2">
+                  {data.expenseBreakdown.map((item) => (
+                    <div key={item.category} className="col-12 col-md-6">
+                      <div
+                        className="p-2 px-3 h-100"
+                        style={{
+                          backgroundColor: 'var(--rj-white)',
+                          border: '1px solid var(--rj-border)',
+                          borderRadius: '10px',
+                          fontSize: '0.82rem'
+                        }}
+                      >
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                          <span className="fw-semibold" style={{ color: 'var(--rj-text-primary)' }}>
+                            {item.category}
+                          </span>
+                          <div className="d-flex align-items-center gap-2 font-tabular ms-auto">
+                            <span style={{ color: 'var(--rj-text-secondary)' }}>
+                              ({item.percentage}%)
+                            </span>
+                            <span className="fw-bold">{formatRupiah(item.amount)}</span>
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            height: '5px',
+                            borderRadius: '999px',
+                            backgroundColor: 'var(--rj-bg)',
+                            overflow: 'hidden'
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${Math.min(100, Math.max(2, Number(item.percentage || 0)))}%`,
+                              height: '100%',
+                              backgroundColor: 'var(--rj-primary)',
+                              borderRadius: '999px'
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
+          </section>
 
           {/* Tabel Buku Kas & Rincian Transaksi Periode */}
           <section aria-label="Daftar transaksi periode">
