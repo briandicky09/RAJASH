@@ -24,14 +24,23 @@ function herdSpaPlugin() {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), herdSpaPlugin()],
-  build: {
-    outDir: 'backend/public',
-    emptyOutDir: false
-  },
-  server: {
-    port: 5173,
-    host: true
-  }
+export default defineConfig(({ mode }) => {
+  const isVercel = Boolean(process.env.VERCEL) || mode === 'vercel';
+
+  return {
+    plugins: isVercel ? [react()] : [react(), herdSpaPlugin()],
+    build: isVercel
+      ? {
+          outDir: 'dist',
+          emptyOutDir: true
+        }
+      : {
+          outDir: 'backend/public',
+          emptyOutDir: false
+        },
+    server: {
+      port: 5173,
+      host: true
+    }
+  };
 });
