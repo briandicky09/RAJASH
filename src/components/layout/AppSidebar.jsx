@@ -132,18 +132,8 @@ export default function AppSidebar({ isOpen, onClose }) {
               borderRadius: '10px'
             }}
           >
-            <div
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: 'var(--rj-text-primary)',
-                marginBottom: '2px'
-              }}
-            >
-              Depot Air Minum RAJASH
-            </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--rj-text-secondary)' }}>
-              Ulee Kareng, Banda Aceh
+            <div style={{ fontSize: '0.72rem', lineHeight: 1.45, color: 'var(--rj-text-secondary)' }}>
+              Jln. Lamreung No. 16, Simpang Tujoeh, Kec. Ulee Kareng
             </div>
           </div>
         </div>
