@@ -143,16 +143,17 @@ export default function BrandLogo({
         {showSubtitle && (
           <span
             style={{
-              fontSize: '0.62rem',
+              fontSize: '0.6rem',
               fontWeight: 600,
-              letterSpacing: '0.03em',
+              letterSpacing: '0.02em',
               textTransform: 'uppercase',
+              whiteSpace: 'nowrap',
               color: inverted ? 'rgba(249, 248, 246, 0.76)' : 'var(--wl-grey-60)',
               lineHeight: 1.1,
               marginTop: '4px'
             }}
           >
-            Keuangan &amp; Piutang
+            Depot Air Minum Isi Ulang
           </span>
         )}
       </div>
