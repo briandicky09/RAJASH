@@ -1,11 +1,13 @@
 <?php
 
-// Pastikan direktori cache sementara di /tmp tersedia pada environment serverless Vercel
+// Pastikan seluruh direktori cache & storage sementara di /tmp tersedia pada Vercel
 $tmpDirs = [
     '/tmp/views',
-    '/tmp/storage/framework/views',
-    '/tmp/storage/framework/cache',
+    '/tmp/storage/app/private',
+    '/tmp/storage/app/public',
+    '/tmp/storage/framework/cache/data',
     '/tmp/storage/framework/sessions',
+    '/tmp/storage/framework/views',
     '/tmp/storage/logs',
 ];
 
@@ -15,5 +17,18 @@ foreach ($tmpDirs as $dir) {
     }
 }
 
-// Teruskan seluruh request ke front controller Laravel
-require __DIR__ . '/../public/index.php';
+try {
+    require __DIR__ . '/../public/index.php';
+} catch (\Throwable $e) {
+    error_log('[RAJASH Vercel Bootstrap Error] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+
+    if (! headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=UTF-8');
+    }
+
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'Internal server error during application bootstrap.',
+    ]);
+}
