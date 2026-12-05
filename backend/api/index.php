@@ -17,6 +17,10 @@ foreach ($tmpDirs as $dir) {
     }
 }
 
+// Pastikan Symfony/Laravel tidak menganggap '/api' sebagai basePath dari SCRIPT_NAME '/api/index.php'
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['PHP_SELF'] = '/index.php';
+
 try {
     require __DIR__ . '/../public/index.php';
 } catch (\Throwable $e) {

@@ -12,6 +12,14 @@
   },
   "routes": [
     {
+      "src": "/assets/(.*)",
+      "dest": "/assets/$1"
+    },
+    {
+      "src": "/(favicon\\.ico|favicon\\.svg|bg-waves\\.avif|cta-background\\.avif|robots\\.txt)",
+      "dest": "/$1"
+    },
+    {
       "src": "/(.*)",
       "dest": "/api/index.php"
     }
