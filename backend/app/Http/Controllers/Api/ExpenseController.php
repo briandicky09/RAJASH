@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ExpenseController extends Controller
@@ -22,7 +23,15 @@ class ExpenseController extends Controller
 
     public function index(Request $request)
     {
-        $query = Expense::query();
+        $likeOp = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $query = DB::table('expenses')->select([
+            'id',
+            'date',
+            'category',
+            'amount',
+            'description',
+            'created_at',
+        ]);
 
         if ($request->filled('start_date')) {
             $query->whereDate('date', '>=', $request->start_date);
@@ -42,16 +51,28 @@ class ExpenseController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('category', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('raw_jenis', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('category', $likeOp, "%{$search}%")
+                  ->orWhere('description', $likeOp, "%{$search}%")
+                  ->orWhere('raw_jenis', $likeOp, "%{$search}%");
             });
         }
 
-        $expenses = $query->orderBy('date', 'desc')
+        $rows = $query->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
+
+        $expenses = [];
+        foreach ($rows as $row) {
+            $expenses[] = [
+                'id' => $row->id,
+                'date' => substr((string) $row->date, 0, 10),
+                'category' => $row->category,
+                'amount' => (float) ($row->amount ?? 0),
+                'description' => $row->description,
+                'created_at' => $row->created_at,
+            ];
+        }
 
         return response()->json([
             'data' => $expenses,

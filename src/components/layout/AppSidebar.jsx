@@ -11,6 +11,7 @@ import {
 import BrandLogo from './BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { prefetchRouteData } from '../../services/financeService';
 
 const NAV_ITEMS = [
   {
@@ -111,6 +112,8 @@ export default function AppSidebar({ isOpen, onClose }) {
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  onMouseEnter={() => prefetchRouteData(item.to)}
+                  onFocus={() => prefetchRouteData(item.to)}
                   onClick={() => {
                     if (onClose) onClose();
                   }}

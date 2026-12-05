@@ -9,13 +9,31 @@ use App\Models\Income;
 use App\Models\Receivable;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class IncomeController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Income::query();
+        $likeOp = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $query = DB::table('incomes')->select([
+            'id',
+            'date',
+            'customer_name',
+            'water_type',
+            'ro_quantity',
+            'bs_quantity',
+            'ro_price',
+            'bs_price',
+            'quantity',
+            'unit_price',
+            'amount',
+            'payment_method',
+            'status',
+            'description',
+            'created_at',
+        ]);
 
         if ($request->filled('start_date')) {
             $query->whereDate('date', '>=', $request->start_date);
@@ -35,17 +53,54 @@ class IncomeController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('customer_name', 'like', "%{$search}%")
-                  ->orWhere('raw_customer_name', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('water_type', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('customer_name', $likeOp, "%{$search}%")
+                  ->orWhere('raw_customer_name', $likeOp, "%{$search}%")
+                  ->orWhere('description', $likeOp, "%{$search}%")
+                  ->orWhere('water_type', $likeOp, "%{$search}%");
             });
         }
 
-        $incomes = $query->orderBy('date', 'desc')
+        $rows = $query->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
+
+        $incomes = [];
+        foreach ($rows as $row) {
+            $ro = (float) ($row->ro_quantity ?? 0);
+            $bs = (float) ($row->bs_quantity ?? 0);
+            $wt = $row->water_type;
+            if (empty($wt) || $wt === 'Air Mineral' || $wt === 'Air RO') {
+                if ($ro > 0 && $bs > 0) {
+                    $wt = 'Campuran (RO + Biasa)';
+                } elseif ($ro > 0) {
+                    $wt = 'Air RO';
+                } elseif ($bs > 0) {
+                    $wt = 'Air Biasa (BS)';
+                } else {
+                    $wt = $wt ?: 'Air Biasa (BS)';
+                }
+            }
+            $qty = ($ro + $bs) > 0 ? ($ro + $bs) : (float) ($row->quantity ?? 0);
+
+            $incomes[] = [
+                'id' => $row->id,
+                'date' => substr((string) $row->date, 0, 10),
+                'customer_name' => $row->customer_name,
+                'water_type' => $wt,
+                'ro_quantity' => $ro,
+                'bs_quantity' => $bs,
+                'ro_price' => (float) ($row->ro_price ?? 0),
+                'bs_price' => (float) ($row->bs_price ?? 0),
+                'quantity' => $qty,
+                'unit_price' => (float) ($row->unit_price ?? 0),
+                'amount' => (float) ($row->amount ?? 0),
+                'payment_method' => $row->payment_method,
+                'status' => $row->status,
+                'description' => $row->description,
+                'created_at' => $row->created_at,
+            ];
+        }
 
         return response()->json([
             'data' => $incomes,

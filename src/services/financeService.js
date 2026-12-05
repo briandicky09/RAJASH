@@ -57,6 +57,71 @@ export function getBackendStatus() {
 }
 
 /* ==========================================================================
+   Cache Memori Ringan & Deduplikasi Request (Mencegah Fetch Berulang)
+   ========================================================================== */
+const CACHE_TTL_MS = 120000; // 2 menit
+const responseCache = new Map();
+const inflightRequests = new Map();
+
+export function clearFinanceCache() {
+  responseCache.clear();
+  inflightRequests.clear();
+}
+
+function getCachedEntry(key) {
+  const entry = responseCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+    responseCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+async function fetchWithCache(key, fetcher) {
+  const cached = getCachedEntry(key);
+  if (cached) {
+    return cached;
+  }
+  if (inflightRequests.has(key)) {
+    return inflightRequests.get(key);
+  }
+
+  const promise = Promise.resolve()
+    .then(fetcher)
+    .then((result) => {
+      if (result && !result.is_demo) {
+        responseCache.set(key, { value: result, timestamp: Date.now() });
+      }
+      return result;
+    })
+    .finally(() => {
+      inflightRequests.delete(key);
+    });
+
+  inflightRequests.set(key, promise);
+  return promise;
+}
+
+export function prefetchRouteData(routePath) {
+  const token = getStoredToken();
+  if (getDataModePreference() === 'demo' || !token || String(token).startsWith('demo-token-')) {
+    return;
+  }
+
+  if (routePath === '/dashboard') {
+    fetchDashboardData({ periodType: 'monthly', month: '2026-11', date: '2026-11-10' }).catch(() => {});
+  } else if (routePath === '/pemasukan') {
+    fetchIncomes({}).catch(() => {});
+  } else if (routePath === '/pengeluaran') {
+    fetchExpenseCategories().catch(() => {});
+    fetchExpenses({}).catch(() => {});
+  } else if (routePath === '/piutang') {
+    fetchReceivables({}).catch(() => {});
+  }
+}
+
+/* ==========================================================================
    Penyimpanan Lokal untuk Mode Simulasi Demo
    ========================================================================== */
 function loadDemoStore() {
@@ -90,6 +155,7 @@ function saveDemoStore({ incomes, expenses, receivables }) {
 }
 
 export function resetDemoStore() {
+  clearFinanceCache();
   localStorage.setItem(STORAGE_KEYS.INCOMES, JSON.stringify(INITIAL_DEMO_INCOMES));
   localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(INITIAL_DEMO_EXPENSES));
   localStorage.setItem(STORAGE_KEYS.RECEIVABLES, JSON.stringify(INITIAL_DEMO_RECEIVABLES));
@@ -243,6 +309,7 @@ export function resetDemoStore() {
           is_demo: false
         };
         setStoredAuth(token, user);
+        clearFinanceCache();
         return { user, token, is_demo: false };
       } catch (err) {
         if (!err.isNetworkError && err.status === 401) {
@@ -265,6 +332,7 @@ export function resetDemoStore() {
 
     const demoToken = `demo-token-${Date.now()}`;
     setStoredAuth(demoToken, DEMO_OWNER_ACCOUNT);
+    clearFinanceCache();
     return { user: DEMO_OWNER_ACCOUNT, token: demoToken, is_demo: true };
   }
 
@@ -277,6 +345,7 @@ export function resetDemoStore() {
         // Abaikan error saat logout
       }
     }
+    clearFinanceCache();
     clearStoredAuth();
   }
 
@@ -297,12 +366,15 @@ export function resetDemoStore() {
     const mode = getDataModePreference();
     if (mode !== 'demo') {
       try {
-        const response = await apiRequest('/dashboard', {
-          method: 'GET',
-          params: { period_type: periodType, month, date }
+        const cacheKey = `dashboard:${periodType}:${month}:${date}`;
+        return await fetchWithCache(cacheKey, async () => {
+          const response = await apiRequest('/dashboard', {
+            method: 'GET',
+            params: { period_type: periodType, month, date }
+          });
+          notifyBackendStatus(true);
+          return { ...response.data, is_demo: false };
         });
-        notifyBackendStatus(true);
-        return { ...response.data, is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;
         notifyBackendStatus(false);
@@ -512,17 +584,21 @@ export function resetDemoStore() {
 
     if (mode !== 'demo') {
       try {
-        const response = await apiRequest('/incomes', {
-          method: 'GET',
-          params: {
-            start_date: startDate,
-            end_date: endDate,
-            payment_method: paymentMethod !== 'ALL' ? paymentMethod : undefined,
-            search: search.trim() || undefined
-          }
+        const cleanSearch = search.trim();
+        const cacheKey = `incomes:${startDate}:${endDate}:${paymentMethod}:${cleanSearch}`;
+        return await fetchWithCache(cacheKey, async () => {
+          const response = await apiRequest('/incomes', {
+            method: 'GET',
+            params: {
+              start_date: startDate,
+              end_date: endDate,
+              payment_method: paymentMethod !== 'ALL' ? paymentMethod : undefined,
+              search: cleanSearch || undefined
+            }
+          });
+          notifyBackendStatus(true);
+          return { items: response.data || [], is_demo: false };
         });
-        notifyBackendStatus(true);
-        return { items: response.data || [], is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;
         notifyBackendStatus(false);
@@ -652,6 +728,7 @@ export function resetDemoStore() {
           }
         });
         notifyBackendStatus(true);
+        clearFinanceCache();
         return { data: response.data, is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;
@@ -720,6 +797,7 @@ export function resetDemoStore() {
       try {
         await apiRequest(`/incomes/${incomeId}`, { method: 'DELETE' });
         notifyBackendStatus(true);
+        clearFinanceCache();
         return { success: true };
       } catch (err) {
         if (mode === 'live') throw err;
@@ -750,13 +828,16 @@ export function resetDemoStore() {
 
     if (mode !== 'demo') {
       try {
-        const response = await apiRequest('/expense-categories', { method: 'GET' });
-        notifyBackendStatus(true);
-        const names = (response.data || [])
-          .map((item) => (typeof item === 'string' ? item : item?.name))
-          .filter(Boolean);
-        if (names.length > 0) {
-          return { items: names, is_demo: false };
+        const result = await fetchWithCache('expense-categories', async () => {
+          const response = await apiRequest('/expense-categories', { method: 'GET' });
+          notifyBackendStatus(true);
+          const names = (response.data || [])
+            .map((item) => (typeof item === 'string' ? item : item?.name))
+            .filter(Boolean);
+          return names.length > 0 ? { items: names, is_demo: false } : null;
+        });
+        if (result) {
+          return result;
         }
       } catch (err) {
         if (mode === 'live') throw err;
@@ -773,17 +854,21 @@ export function resetDemoStore() {
 
     if (mode !== 'demo') {
       try {
-        const response = await apiRequest('/expenses', {
-          method: 'GET',
-          params: {
-            start_date: startDate,
-            end_date: endDate,
-            category: category !== 'ALL' ? category : undefined,
-            search: search.trim() || undefined
-          }
+        const cleanSearch = search.trim();
+        const cacheKey = `expenses:${startDate}:${endDate}:${category}:${cleanSearch}`;
+        return await fetchWithCache(cacheKey, async () => {
+          const response = await apiRequest('/expenses', {
+            method: 'GET',
+            params: {
+              start_date: startDate,
+              end_date: endDate,
+              category: category !== 'ALL' ? category : undefined,
+              search: cleanSearch || undefined
+            }
+          });
+          notifyBackendStatus(true);
+          return { items: response.data || [], is_demo: false };
         });
-        notifyBackendStatus(true);
-        return { items: response.data || [], is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;
         notifyBackendStatus(false);
@@ -844,6 +929,7 @@ export function resetDemoStore() {
         body: { date, category, amount: numericAmount, description: String(description || '').trim() }
         });
         notifyBackendStatus(true);
+        clearFinanceCache();
         return { data: response.data, is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;
@@ -878,6 +964,7 @@ export function resetDemoStore() {
       try {
         await apiRequest(`/expenses/${expenseId}`, { method: 'DELETE' });
         notifyBackendStatus(true);
+        clearFinanceCache();
         return { success: true };
       } catch (err) {
         if (mode === 'live') throw err;
@@ -901,17 +988,21 @@ export function resetDemoStore() {
 
     if (mode !== 'demo') {
       try {
-        const response = await apiRequest('/receivables', {
-          method: 'GET',
-          params: {
-            status: status !== 'ALL' ? status : undefined,
-            start_date: startDate,
-            end_date: endDate,
-            search: search.trim() || undefined
-          }
+        const cleanSearch = search.trim();
+        const cacheKey = `receivables:${status}:${startDate}:${endDate}:${cleanSearch}`;
+        return await fetchWithCache(cacheKey, async () => {
+          const response = await apiRequest('/receivables', {
+            method: 'GET',
+            params: {
+              status: status !== 'ALL' ? status : undefined,
+              start_date: startDate,
+              end_date: endDate,
+              search: cleanSearch || undefined
+            }
+          });
+          notifyBackendStatus(true);
+          return { items: response.data || [], is_demo: false };
         });
-        notifyBackendStatus(true);
-        return { items: response.data || [], is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;
         notifyBackendStatus(false);
@@ -962,6 +1053,7 @@ export function resetDemoStore() {
           }
         });
         notifyBackendStatus(true);
+        clearFinanceCache();
         return { data: response.data, is_demo: false };
       } catch (err) {
         if (mode === 'live') throw err;

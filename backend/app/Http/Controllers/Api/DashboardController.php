@@ -51,17 +51,45 @@ class DashboardController extends Controller
             return $query;
         };
 
-        $periodIncomes = $applyPeriod(Income::query())
+        $periodIncomes = $applyPeriod(
+            Income::select([
+                'id',
+                'date',
+                'customer_name',
+                'water_type',
+                'ro_quantity',
+                'bs_quantity',
+                'ro_price',
+                'bs_price',
+                'quantity',
+                'unit_price',
+                'amount',
+                'payment_method',
+                'status',
+                'description',
+                'created_at',
+            ])
+        )
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $periodExpenses = $applyPeriod(Expense::query())
+        $periodExpenses = $applyPeriod(
+            Expense::select([
+                'id',
+                'date',
+                'category',
+                'amount',
+                'description',
+                'created_at',
+            ])
+        )
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $paymentsQuery = ReceivablePayment::with('receivable');
+        $paymentsQuery = ReceivablePayment::with('receivable:id,customer_name,data_source')
+            ->select(['id', 'receivable_id', 'payment_date', 'amount', 'note']);
         if ($periodType === 'daily' && $startDate) {
             $paymentsQuery->whereDate('payment_date', $startDate);
         } elseif (in_array($periodType, ['weekly', 'monthly'], true) && $startDate && $endDate) {
@@ -76,7 +104,9 @@ class DashboardController extends Controller
         $rawPayments = $paymentsQuery->orderBy('payment_date', 'desc')->get();
 
         $periodReceivablePayments = $rawPayments->map(function ($pay) {
-            $payDate = Carbon::parse($pay->payment_date)->format('Y-m-d');
+            $payDate = substr((string) $pay->getRawOriginal('payment_date'), 0, 10)
+                ?: Carbon::parse($pay->payment_date)->format('Y-m-d');
+
             return [
                 'id' => $pay->id,
                 'date' => $payDate,
@@ -88,25 +118,39 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        // Ringkasan Keuangan Periode Terpilih
-        $cashSales = (float) $periodIncomes->where('payment_method', 'Tunai')->sum('amount');
-        $creditSales = (float) $periodIncomes->where('payment_method', 'Kredit')->sum('amount');
-        $totalSalesTransaction = $cashSales + $creditSales;
-        $receivablePaymentsReceived = (float) $periodReceivablePayments->sum('amount');
-        $actualCashReceived = $cashSales + $receivablePaymentsReceived;
-        $totalExpenses = (float) $periodExpenses->sum('amount');
-        $netCashProfit = $actualCashReceived - $totalExpenses;
-        $netTransactionProfit = $totalSalesTransaction - $totalExpenses;
-
-        // Rincian penjualan berdasarkan jenis air (Air Mineral vs Air RO)
+        // Ringkasan Keuangan Periode Terpilih + Agregasi Harian Sekaligus (O(N))
+        $cashSales = 0.0;
+        $creditSales = 0.0;
         $mineralSales = 0.0;
         $roSales = 0.0;
         $mineralGalonCount = 0.0;
         $roGalonCount = 0.0;
 
+        $dailyCashSales = [];
+        $dailyCreditSales = [];
+        $dailyTotalSales = [];
+        $dailyExpenses = [];
+        $dailyPayments = [];
+        $dateSet = [];
+
+        $serializedIncomes = [];
         foreach ($periodIncomes as $inc) {
+            $d = substr((string) $inc->getRawOriginal('date'), 0, 10)
+                ?: Carbon::parse($inc->date)->format('Y-m-d');
+            $amt = (float) $inc->amount;
+            $qty = (float) $inc->quantity;
             $roQty = (float) ($inc->ro_quantity ?? 0);
             $bsQty = (float) ($inc->bs_quantity ?? 0);
+
+            if ($inc->payment_method === 'Tunai') {
+                $cashSales += $amt;
+                $dailyCashSales[$d] = ($dailyCashSales[$d] ?? 0.0) + $amt;
+            } elseif ($inc->payment_method === 'Kredit') {
+                $creditSales += $amt;
+                $dailyCreditSales[$d] = ($dailyCreditSales[$d] ?? 0.0) + $amt;
+            }
+            $dailyTotalSales[$d] = ($dailyTotalSales[$d] ?? 0.0) + $amt;
+            $dateSet[$d] = true;
 
             if ($roQty > 0 || $bsQty > 0) {
                 $roSales += $roQty * (float) ($inc->ro_price ?? 5000);
@@ -115,17 +159,83 @@ class DashboardController extends Controller
                 $mineralGalonCount += $bsQty;
             } else {
                 if (str_contains((string) $inc->water_type, 'RO')) {
-                    $roSales += (float) $inc->amount;
-                    $roGalonCount += (float) $inc->quantity;
+                    $roSales += $amt;
+                    $roGalonCount += $qty;
                 } else {
-                    $mineralSales += (float) $inc->amount;
-                    $mineralGalonCount += (float) $inc->quantity;
+                    $mineralSales += $amt;
+                    $mineralGalonCount += $qty;
                 }
             }
+
+            $serializedIncomes[] = [
+                'id' => $inc->id,
+                'date' => $d,
+                'customer_name' => $inc->customer_name,
+                'water_type' => $inc->water_type,
+                'quantity' => $qty,
+                'unit_price' => (float) $inc->unit_price,
+                'amount' => $amt,
+                'payment_method' => $inc->payment_method,
+                'status' => $inc->status,
+                'description' => $inc->description,
+                'created_at' => $inc->created_at?->toISOString() ?? $d,
+            ];
         }
 
-        // Piutang aktif (keseluruhan yang belum lunas) & piutang periode berjalan
-        $allActiveReceivablesQuery = Receivable::where('status', 'Belum Lunas')
+        $totalSalesTransaction = $cashSales + $creditSales;
+        $receivablePaymentsReceived = 0.0;
+        foreach ($periodReceivablePayments as $pay) {
+            $amt = (float) $pay['amount'];
+            $d = $pay['date'];
+            $receivablePaymentsReceived += $amt;
+            $dailyPayments[$d] = ($dailyPayments[$d] ?? 0.0) + $amt;
+            $dateSet[$d] = true;
+        }
+
+        $actualCashReceived = $cashSales + $receivablePaymentsReceived;
+
+        $totalExpenses = 0.0;
+        $expenseByCategoryMap = [];
+        $serializedExpenses = [];
+        foreach ($periodExpenses as $exp) {
+            $d = substr((string) $exp->getRawOriginal('date'), 0, 10)
+                ?: Carbon::parse($exp->date)->format('Y-m-d');
+            $amt = (float) $exp->amount;
+            $totalExpenses += $amt;
+            $dailyExpenses[$d] = ($dailyExpenses[$d] ?? 0.0) + $amt;
+            $dateSet[$d] = true;
+
+            $cat = $exp->category ?: 'Lainnya';
+            $expenseByCategoryMap[$cat] = ($expenseByCategoryMap[$cat] ?? 0.0) + $amt;
+
+            $serializedExpenses[] = [
+                'id' => $exp->id,
+                'date' => $d,
+                'category' => $exp->category,
+                'amount' => $amt,
+                'description' => $exp->description,
+                'created_at' => $exp->created_at?->toISOString() ?? $d,
+            ];
+        }
+
+        $netCashProfit = $actualCashReceived - $totalExpenses;
+        $netTransactionProfit = $totalSalesTransaction - $totalExpenses;
+
+        // Piutang aktif (keseluruhan yang belum lunas) — hitung periodUnpaidReceivables dari hasil query yang sama
+        $allActiveReceivablesQuery = Receivable::select([
+            'id',
+            'income_id',
+            'customer_name',
+            'transaction_date',
+            'date',
+            'total_amount',
+            'paid_amount',
+            'remaining_amount',
+            'status',
+            'description',
+            'created_at',
+        ])
+            ->where('status', 'Belum Lunas')
             ->where('remaining_amount', '>', 0)
             ->orderBy('transaction_date', 'asc');
 
@@ -137,18 +247,20 @@ class DashboardController extends Controller
         $totalUnpaidReceivables = (float) $allActiveReceivables->sum('remaining_amount');
         $activeReceivablesCount = $allActiveReceivables->count();
 
-        $periodUnpaidQuery = Receivable::where('status', 'Belum Lunas')
-            ->where('remaining_amount', '>', 0);
         if ($periodType === 'daily' && $startDate) {
-            $periodUnpaidQuery->whereDate('transaction_date', $startDate);
+            $periodUnpaidReceivables = (float) $allActiveReceivables
+                ->filter(fn ($r) => substr((string) $r->getRawOriginal('transaction_date'), 0, 10) === $startDate)
+                ->sum('remaining_amount');
         } elseif (in_array($periodType, ['weekly', 'monthly'], true) && $startDate && $endDate) {
-            $periodUnpaidQuery->whereDate('transaction_date', '>=', $startDate)
-                ->whereDate('transaction_date', '<=', $endDate);
+            $periodUnpaidReceivables = (float) $allActiveReceivables
+                ->filter(function ($r) use ($startDate, $endDate) {
+                    $txDate = substr((string) $r->getRawOriginal('transaction_date'), 0, 10);
+                    return $txDate >= $startDate && $txDate <= $endDate;
+                })
+                ->sum('remaining_amount');
+        } else {
+            $periodUnpaidReceivables = $totalUnpaidReceivables;
         }
-        if ($dataSource && $dataSource !== 'ALL') {
-            $periodUnpaidQuery->where('data_source', $dataSource);
-        }
-        $periodUnpaidReceivables = (float) $periodUnpaidQuery->sum('remaining_amount');
 
         $summary = [
             'cashSales' => $cashSales,
@@ -162,8 +274,8 @@ class DashboardController extends Controller
             'totalUnpaidReceivables' => $totalUnpaidReceivables,
             'activeReceivablesCount' => $activeReceivablesCount,
             'periodUnpaidReceivables' => $periodUnpaidReceivables,
-            'incomeCount' => $periodIncomes->count(),
-            'expenseCount' => $periodExpenses->count(),
+            'incomeCount' => count($serializedIncomes),
+            'expenseCount' => count($serializedExpenses),
             'waterBreakdown' => [
                 'mineralSales' => $mineralSales,
                 'roSales' => $roSales,
@@ -172,27 +284,43 @@ class DashboardController extends Controller
             ],
         ];
 
-        // Summary Khusus Hari Ini / Tanggal Acuan
+        // Summary Khusus Hari Ini / Tanggal Acuan (gunakan data memori bila refDay berada dalam periode terpilih)
         $refDay = Carbon::parse($date)->format('Y-m-d');
-        $todayIncomesQuery = Income::whereDate('date', $refDay);
-        $todayExpensesQuery = Expense::whereDate('date', $refDay);
-        $todayPaymentsQuery = ReceivablePayment::whereDate('payment_date', $refDay);
+        $refDayInsidePeriod = ($periodType === 'all')
+            || ($periodType === 'daily' && $startDate === $refDay)
+            || (in_array($periodType, ['weekly', 'monthly'], true) && $startDate && $endDate && $refDay >= $startDate && $refDay <= $endDate);
 
-        if ($dataSource && $dataSource !== 'ALL') {
-            $todayIncomesQuery->where('data_source', $dataSource);
-            $todayExpensesQuery->where('data_source', $dataSource);
-            $todayPaymentsQuery->whereHas('receivable', function ($q) use ($dataSource) {
-                $q->where('data_source', $dataSource);
-            });
+        if ($refDayInsidePeriod) {
+            $todayCashSales = $dailyCashSales[$refDay] ?? 0.0;
+            $todayCreditSales = $dailyCreditSales[$refDay] ?? 0.0;
+            $todayTotalExpenses = $dailyExpenses[$refDay] ?? 0.0;
+            $todayPayments = $dailyPayments[$refDay] ?? 0.0;
+            $todayIncomeCount = count(array_filter($serializedIncomes, fn ($inc) => $inc['date'] === $refDay));
+            $todayExpenseCount = count(array_filter($serializedExpenses, fn ($exp) => $exp['date'] === $refDay));
+        } else {
+            $todayIncomesQuery = Income::select(['payment_method', 'amount'])->whereDate('date', $refDay);
+            $todayExpensesQuery = Expense::select(['amount'])->whereDate('date', $refDay);
+            $todayPaymentsQuery = ReceivablePayment::whereDate('payment_date', $refDay);
+
+            if ($dataSource && $dataSource !== 'ALL') {
+                $todayIncomesQuery->where('data_source', $dataSource);
+                $todayExpensesQuery->where('data_source', $dataSource);
+                $todayPaymentsQuery->whereHas('receivable', function ($q) use ($dataSource) {
+                    $q->where('data_source', $dataSource);
+                });
+            }
+
+            $todayIncomes = $todayIncomesQuery->get();
+            $todayExpenses = $todayExpensesQuery->get();
+            $todayPayments = (float) $todayPaymentsQuery->sum('amount');
+
+            $todayCashSales = (float) $todayIncomes->where('payment_method', 'Tunai')->sum('amount');
+            $todayCreditSales = (float) $todayIncomes->where('payment_method', 'Kredit')->sum('amount');
+            $todayTotalExpenses = (float) $todayExpenses->sum('amount');
+            $todayIncomeCount = $todayIncomes->count();
+            $todayExpenseCount = $todayExpenses->count();
         }
 
-        $todayIncomes = $todayIncomesQuery->get();
-        $todayExpenses = $todayExpensesQuery->get();
-        $todayPayments = (float) $todayPaymentsQuery->sum('amount');
-
-        $todayCashSales = (float) $todayIncomes->where('payment_method', 'Tunai')->sum('amount');
-        $todayCreditSales = (float) $todayIncomes->where('payment_method', 'Kredit')->sum('amount');
-        $todayTotalExpenses = (float) $todayExpenses->sum('amount');
         $todayActualCash = $todayCashSales + $todayPayments;
 
         $todaySummary = [
@@ -206,16 +334,9 @@ class DashboardController extends Controller
             'netTransactionProfit' => ($todayCashSales + $todayCreditSales) - $todayTotalExpenses,
             'totalUnpaidReceivables' => $totalUnpaidReceivables,
             'activeReceivablesCount' => $activeReceivablesCount,
-            'incomeCount' => $todayIncomes->count(),
-            'expenseCount' => $todayExpenses->count(),
+            'incomeCount' => $todayIncomeCount,
+            'expenseCount' => $todayExpenseCount,
         ];
-
-        // Rincian Pengeluaran Operasional per Kategori
-        $expenseByCategoryMap = [];
-        foreach ($periodExpenses as $exp) {
-            $cat = $exp->category ?: 'Lainnya';
-            $expenseByCategoryMap[$cat] = ($expenseByCategoryMap[$cat] ?? 0.0) + (float) $exp->amount;
-        }
 
         $expenseBreakdown = [];
         foreach ($expenseByCategoryMap as $category => $amount) {
@@ -226,32 +347,38 @@ class DashboardController extends Controller
                 'percentage' => $percentage,
             ];
         }
-        usort($expenseBreakdown, fn($a, $b) => $b['amount'] <=> $a['amount']);
+        usort($expenseBreakdown, fn ($a, $b) => $b['amount'] <=> $a['amount']);
 
         // Transaksi Terbaru (kompatibilitas balik)
         $recentIncomes = $periodIncomes->take(6)->map(function ($inc) {
+            $d = substr((string) $inc->getRawOriginal('date'), 0, 10)
+                ?: Carbon::parse($inc->date)->format('Y-m-d');
+
             return [
                 'id' => $inc->id,
-                'date' => Carbon::parse($inc->date)->format('Y-m-d'),
+                'date' => $d,
                 'description' => ($inc->customer_name ? "{$inc->customer_name} - " : '') . ($inc->description ?: $inc->water_type),
                 'type' => 'Pemasukan',
                 'subType' => $inc->water_type ?: $inc->payment_method,
                 'amount' => (float) $inc->amount,
                 'status' => $inc->payment_method === 'Tunai' ? 'Tunai Diterima' : ($inc->status === 'Lunas' ? 'Kredit Lunas' : 'Piutang Kredit'),
-                'created_at' => $inc->created_at?->toISOString() ?? Carbon::parse($inc->date)->format('Y-m-d'),
+                'created_at' => $inc->created_at?->toISOString() ?? $d,
             ];
         });
 
         $recentExpenses = $periodExpenses->take(6)->map(function ($exp) {
+            $d = substr((string) $exp->getRawOriginal('date'), 0, 10)
+                ?: Carbon::parse($exp->date)->format('Y-m-d');
+
             return [
                 'id' => $exp->id,
-                'date' => Carbon::parse($exp->date)->format('Y-m-d'),
+                'date' => $d,
                 'description' => "{$exp->category} - " . ($exp->description ?: 'Biaya operasional'),
                 'type' => 'Pengeluaran',
                 'subType' => $exp->category,
                 'amount' => (float) $exp->amount,
                 'status' => 'Tercatat',
-                'created_at' => $exp->created_at?->toISOString() ?? Carbon::parse($exp->date)->format('Y-m-d'),
+                'created_at' => $exp->created_at?->toISOString() ?? $d,
             ];
         });
 
@@ -266,41 +393,29 @@ class DashboardController extends Controller
             ->slice(0, 6);
 
         // Chart Series (Mingguan menampilkan Senin-Minggu jika ada transaksi di rentang minggu)
-        $dateSet = [];
-        $hasPeriodActivity = $periodIncomes->isNotEmpty()
-            || $periodExpenses->isNotEmpty()
+        $hasPeriodActivity = ! empty($serializedIncomes)
+            || ! empty($serializedExpenses)
             || $periodReceivablePayments->isNotEmpty();
 
         if ($periodType === 'weekly' && $startDate && $endDate && $hasPeriodActivity) {
+            $dateKeys = [];
             $cursor = Carbon::parse($startDate);
             $last = Carbon::parse($endDate);
             while ($cursor->lte($last)) {
-                $dateSet[$cursor->format('Y-m-d')] = true;
+                $dateKeys[] = $cursor->format('Y-m-d');
                 $cursor->addDay();
             }
         } else {
-            foreach ($periodIncomes as $i) {
-                $dateSet[Carbon::parse($i->date)->format('Y-m-d')] = true;
-            }
-            foreach ($periodExpenses as $e) {
-                $dateSet[Carbon::parse($e->date)->format('Y-m-d')] = true;
-            }
-            foreach ($periodReceivablePayments as $p) {
-                $dateSet[$p['date']] = true;
-            }
-            ksort($dateSet);
+            $dateKeys = array_keys($dateSet);
+            sort($dateKeys);
         }
 
         $chartSeries = [];
-        foreach (array_keys($dateSet) as $d) {
-            $dayIncomes = $periodIncomes->filter(fn($i) => Carbon::parse($i->date)->format('Y-m-d') === $d);
-            $dayExpenses = $periodExpenses->filter(fn($e) => Carbon::parse($e->date)->format('Y-m-d') === $d);
-            $dayPayments = (float) $periodReceivablePayments->filter(fn($p) => $p['date'] === $d)->sum('amount');
-
-            $cIn = (float) $dayIncomes->where('payment_method', 'Tunai')->sum('amount') + $dayPayments;
-            $crSales = (float) $dayIncomes->where('payment_method', 'Kredit')->sum('amount');
-            $totSales = (float) $dayIncomes->sum('amount');
-            $exp = (float) $dayExpenses->sum('amount');
+        foreach ($dateKeys as $d) {
+            $cIn = ($dailyCashSales[$d] ?? 0.0) + ($dailyPayments[$d] ?? 0.0);
+            $crSales = $dailyCreditSales[$d] ?? 0.0;
+            $totSales = $dailyTotalSales[$d] ?? 0.0;
+            $exp = $dailyExpenses[$d] ?? 0.0;
 
             $chartSeries[] = [
                 'date' => $d,
@@ -310,33 +425,6 @@ class DashboardController extends Controller
                 'expense' => $exp,
             ];
         }
-
-        $serializedIncomes = $periodIncomes->map(function ($inc) {
-            return [
-                'id' => $inc->id,
-                'date' => Carbon::parse($inc->date)->format('Y-m-d'),
-                'customer_name' => $inc->customer_name,
-                'water_type' => $inc->water_type,
-                'quantity' => (float) $inc->quantity,
-                'unit_price' => (float) $inc->unit_price,
-                'amount' => (float) $inc->amount,
-                'payment_method' => $inc->payment_method,
-                'status' => $inc->status,
-                'description' => $inc->description,
-                'created_at' => $inc->created_at?->toISOString() ?? Carbon::parse($inc->date)->format('Y-m-d'),
-            ];
-        })->values();
-
-        $serializedExpenses = $periodExpenses->map(function ($exp) {
-            return [
-                'id' => $exp->id,
-                'date' => Carbon::parse($exp->date)->format('Y-m-d'),
-                'category' => $exp->category,
-                'amount' => (float) $exp->amount,
-                'description' => $exp->description,
-                'created_at' => $exp->created_at?->toISOString() ?? Carbon::parse($exp->date)->format('Y-m-d'),
-            ];
-        })->values();
 
         return response()->json([
             'data' => [

@@ -60,6 +60,12 @@ export default function IncomePage() {
   const [endDate, setEndDate] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // State Modal Tambah Pemasukan
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -79,7 +85,7 @@ export default function IncomePage() {
         startDate,
         endDate,
         paymentMethod: paymentFilter,
-        search: searchQuery
+        search: debouncedSearch
       });
       setItems(result.items || []);
     } catch (err) {
@@ -87,7 +93,7 @@ export default function IncomePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [startDate, endDate, paymentFilter, searchQuery]);
+  }, [startDate, endDate, paymentFilter, debouncedSearch]);
 
   useEffect(() => {
     loadIncomes();

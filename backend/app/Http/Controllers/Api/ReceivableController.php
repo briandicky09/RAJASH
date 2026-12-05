@@ -16,7 +16,21 @@ class ReceivableController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Receivable::with('payments');
+        $likeOp = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $query = Receivable::with('payments')
+            ->select([
+                'id',
+                'income_id',
+                'customer_name',
+                'transaction_date',
+                'date',
+                'total_amount',
+                'paid_amount',
+                'remaining_amount',
+                'status',
+                'description',
+                'created_at',
+            ]);
 
         if ($request->filled('status') && $request->status !== 'ALL') {
             $query->where('status', $request->status);
@@ -36,9 +50,9 @@ class ReceivableController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('customer_name', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('customer_name', $likeOp, "%{$search}%")
+                  ->orWhere('description', $likeOp, "%{$search}%");
             });
         }
 

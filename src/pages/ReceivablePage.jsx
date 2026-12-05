@@ -45,6 +45,12 @@ export default function ReceivablePage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // State Modal Detail Piutang
   const [detailTarget, setDetailTarget] = useState(null);
@@ -65,7 +71,7 @@ export default function ReceivablePage() {
         status: statusFilter,
         startDate,
         endDate,
-        search: searchQuery
+        search: debouncedSearch
       });
       setItems(result.items || []);
       setAllItems(result.allItems || result.items || []);
@@ -74,7 +80,7 @@ export default function ReceivablePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, startDate, endDate, searchQuery]);
+  }, [statusFilter, startDate, endDate, debouncedSearch]);
 
   useEffect(() => {
     loadReceivables();

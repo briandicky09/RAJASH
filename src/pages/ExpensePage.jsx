@@ -45,6 +45,12 @@ export default function ExpensePage() {
   const [endDate, setEndDate] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // State Modal Tambah Pengeluaran
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -88,7 +94,7 @@ export default function ExpensePage() {
         startDate,
         endDate,
         category: categoryFilter,
-        search: searchQuery
+        search: debouncedSearch
       });
       setItems(result.items || []);
     } catch (err) {
@@ -96,7 +102,7 @@ export default function ExpensePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [startDate, endDate, categoryFilter, searchQuery]);
+  }, [startDate, endDate, categoryFilter, debouncedSearch]);
 
   useEffect(() => {
     loadCategories();
