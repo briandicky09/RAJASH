@@ -21,6 +21,21 @@ foreach ($tmpDirs as $dir) {
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 $_SERVER['PHP_SELF'] = '/index.php';
 
+// Kompatibilitas Neon PostgreSQL untuk libpq tanpa SNI (mis. serverless runtime lama)
+$dbUrl = $_ENV['DB_URL'] ?? $_SERVER['DB_URL'] ?? getenv('DB_URL') ?: '';
+$dbHost = $dbUrl
+    ? (parse_url($dbUrl, PHP_URL_HOST) ?: '')
+    : ($_ENV['DB_HOST'] ?? $_SERVER['DB_HOST'] ?? getenv('DB_HOST') ?: '');
+
+if ($dbHost !== '' && str_contains($dbHost, '.neon.tech') && ! getenv('PGOPTIONS')) {
+    $endpointId = explode('.', $dbHost)[0];
+    if ($endpointId !== '') {
+        putenv("PGOPTIONS=endpoint={$endpointId}");
+        $_ENV['PGOPTIONS'] = "endpoint={$endpointId}";
+        $_SERVER['PGOPTIONS'] = "endpoint={$endpointId}";
+    }
+}
+
 try {
     require __DIR__ . '/../public/index.php';
 } catch (\Throwable $e) {

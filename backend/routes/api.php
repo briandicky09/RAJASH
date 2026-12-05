@@ -12,12 +12,10 @@ $registerApiRoutes = function () {
     // Health Check
     Route::get('/health', function () {
         $dbConnected = true;
-        $dbError = null;
         try {
             \Illuminate\Support\Facades\DB::connection()->getPdo();
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             $dbConnected = false;
-            $dbError = preg_replace('/postgres(?:ql)?:\/\/[^\s"\']+/i', '[redacted]', $e->getMessage());
         }
 
         return response()->json([
@@ -25,11 +23,6 @@ $registerApiRoutes = function () {
             'service' => 'RAJASH Keuangan REST API',
             'version' => 'v1',
             'database' => $dbConnected ? 'connected' : 'error',
-            'pgsql_loaded' => extension_loaded('pdo_pgsql'),
-            'has_db_url' => ! empty(config('database.connections.pgsql.url')),
-            'db_driver' => config('database.default'),
-            'db_port' => config('database.connections.pgsql.port'),
-            'database_error' => $dbError,
             'timestamp' => now()->toISOString(),
         ]);
     });
