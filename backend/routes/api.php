@@ -11,10 +11,18 @@ use Illuminate\Support\Facades\Route;
 $registerApiRoutes = function () {
     // Health Check
     Route::get('/health', function () {
+        $dbConnected = true;
+        try {
+            \Illuminate\Support\Facades\DB::connection()->getPdo();
+        } catch (\Throwable) {
+            $dbConnected = false;
+        }
+
         return response()->json([
             'status' => 'ok',
             'service' => 'RAJASH Keuangan REST API',
             'version' => 'v1',
+            'database' => $dbConnected ? 'connected' : 'error',
             'timestamp' => now()->toISOString(),
         ]);
     });
