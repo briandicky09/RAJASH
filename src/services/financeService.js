@@ -665,7 +665,7 @@ export function resetDemoStore() {
         rekomendasi_aksi: DEMO_AI_INSIGHT.recommendations
       },
       disclaimer:
-        'Hasil prediksi Random Forest dan analisis AI merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
+        'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
       is_demo: true
     };
   }

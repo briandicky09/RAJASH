@@ -569,21 +569,22 @@ export default function DashboardPage() {
                       {tomorrowPrediction ? (
                         <>
                           <strong>
-                            Estimasi besok ({tomorrowPrediction.hari_id || tomorrowPrediction.hari}):
+                            Estimasi hari berikutnya ({tomorrowPrediction.hari_id || tomorrowPrediction.hari},{' '}
+                            {formatTanggalIndonesia(tomorrowPrediction.tanggal)}):
                           </strong>{' '}
                           {tomorrowPrediction.estimasi_galon_mineral} galon mineral,{' '}
                           {tomorrowPrediction.estimasi_galon_ro} galon RO{' '}
                           <span style={{ color: 'var(--rj-text-secondary)' }}>
-                            (~{tomorrowPrediction.prediksi_jumlah_transaksi} transaksi · Random Forest)
+                            (~{Math.round(tomorrowPrediction.prediksi_jumlah_transaksi)} transaksi)
                           </span>
                         </>
                       ) : isAiLoading ? (
                         <>
-                          <strong>Estimasi besok:</strong> Menghitung prediksi model Random Forest...
+                          <strong>Estimasi hari berikutnya:</strong> Menghitung proyeksi permintaan...
                         </>
                       ) : (
                         <>
-                          <strong>Estimasi besok:</strong> Model prediksi siap diperbarui di bawah grafik.
+                          <strong>Estimasi hari berikutnya:</strong> Proyeksi siap diperbarui di bawah grafik.
                         </>
                       )}
                     </span>

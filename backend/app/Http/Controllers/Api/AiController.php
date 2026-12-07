@@ -22,6 +22,21 @@ class AiController extends Controller
         6 => 'Minggu',
     ];
 
+    private const MONTH_SHORT_ID = [
+        1 => 'Jan',
+        2 => 'Feb',
+        3 => 'Mar',
+        4 => 'Apr',
+        5 => 'Mei',
+        6 => 'Jun',
+        7 => 'Jul',
+        8 => 'Agu',
+        9 => 'Sep',
+        10 => 'Okt',
+        11 => 'Nov',
+        12 => 'Des',
+    ];
+
     public function insight(Request $request)
     {
         $periodType = $request->query('period_type', 'monthly');
@@ -250,7 +265,7 @@ class AiController extends Controller
                     'laba_bersih_rp' => $summaryPayload['laba_bersih_rp'],
                     'total_piutang_aktif_rp' => $summaryPayload['total_piutang_aktif_rp'],
                 ],
-                'disclaimer' => 'Hasil prediksi Random Forest dan analisis AI merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
+                'disclaimer' => 'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
             ],
         ], 200);
     }
@@ -309,17 +324,25 @@ class AiController extends Controller
         }
 
         $expMap = [];
+        $expOperationalMap = [];
         $totalExpense = 0.0;
         foreach ($expenses as $exp) {
             $cat = $exp->category ?: 'Lainnya';
-            $amt = (float) $exp->amount;
+            $amt = (float) ($exp->amount ?? 0);
             $totalExpense += $amt;
             $expMap[$cat] = ($expMap[$cat] ?? 0.0) + $amt;
+
+            if (!str_contains(strtolower($cat), 'non-operasional')) {
+                $expOperationalMap[$cat] = ($expOperationalMap[$cat] ?? 0.0) + $amt;
+            }
         }
-        arsort($expMap);
+
+        // Prioritaskan kategori pengeluaran operasional murni agar sorotan biaya tepat sasaran
+        $sourceExpMap = !empty($expOperationalMap) ? $expOperationalMap : $expMap;
+        arsort($sourceExpMap);
 
         $rincianPengeluaran = [];
-        foreach ($expMap as $cat => $amt) {
+        foreach ($sourceExpMap as $cat => $amt) {
             $rincianPengeluaran[] = [
                 'kategori' => $cat,
                 'total_rp' => round($amt, 0),
@@ -342,7 +365,9 @@ class AiController extends Controller
         ])->values()->all();
 
         $periodeStr = ($startDate && $endDate)
-            ? ($startDate === $endDate ? $startDate : "{$startDate} s.d. {$endDate}")
+            ? ($startDate === $endDate
+                ? $this->formatShortDateId($startDate)
+                : $this->formatShortDateId($startDate) . ' – ' . $this->formatShortDateId($endDate))
             : 'Keseluruhan Periode';
 
         return [
@@ -513,6 +538,13 @@ class AiController extends Controller
         return null;
     }
 
+    private function formatShortDateId(string $ymd): string
+    {
+        $dt = Carbon::parse($ymd);
+        $mon = self::MONTH_SHORT_ID[(int) $dt->month] ?? $dt->format('M');
+        return "{$dt->day} {$mon} {$dt->year}";
+    }
+
     private function buildDeterministicInsight(array $payload, ?array $tomorrow): array
     {
         $fmt = fn ($num) => 'Rp' . number_format((float) $num, 0, ',', '.');
@@ -523,32 +555,33 @@ class AiController extends Controller
 
         $topExp = $payload['rincian_pengeluaran'][0] ?? null;
         $topExpText = $topExp
-            ? "{$topExp['kategori']} sebesar {$fmt($topExp['total_rp'])}"
-            : 'belum ada biaya operasional dominan';
+            ? "Pos biaya operasional terbesar berasal dari {$topExp['kategori']} ({$fmt($topExp['total_rp'])})."
+            : 'Belum terdapat catatan biaya operasional dominan pada periode ini.';
 
         $topRcv = $payload['daftar_piutang_terbesar'][0] ?? null;
         $topRcvText = $topRcv
             ? "Tagihan terbesar saat ini dari {$topRcv['nama_pelanggan']} ({$fmt($topRcv['nominal_piutang'])})."
             : 'Tidak ada tunggakan piutang besar yang mendesak.';
 
-        $predTx = $tomorrow ? $tomorrow['prediksi_jumlah_transaksi'] : 0;
-        $predGalon = $tomorrow ? $tomorrow['estimasi_total_galon'] : 0;
-        $predMineral = $tomorrow ? $tomorrow['estimasi_galon_mineral'] : 0;
-        $predRo = $tomorrow ? $tomorrow['estimasi_galon_ro'] : 0;
+        $predTx = $tomorrow ? (int) round((float) $tomorrow['prediksi_jumlah_transaksi']) : 0;
+        $predGalon = $tomorrow ? (int) round((float) $tomorrow['estimasi_total_galon']) : 0;
+        $predMineral = $tomorrow ? (int) round((float) $tomorrow['estimasi_galon_mineral']) : 0;
+        $predRo = $tomorrow ? (int) round((float) $tomorrow['estimasi_galon_ro']) : 0;
+        $nextDayLabel = $tomorrow ? ($tomorrow['hari_id'] ?? $tomorrow['hari']) : 'berikutnya';
 
-        $statusLaba = $payload['laba_bersih_rp'] >= 0 ? 'surplus (positif)' : 'defisit (perlu evaluasi biaya)';
+        $statusLaba = $payload['laba_bersih_rp'] >= 0 ? 'surplus' : 'defisit';
 
         return [
-            'ringkasan_kondisi' => "Pada periode {$payload['periode']}, omzet penjualan tercatat {$pemasukan} dengan total biaya operasional {$pengeluaran}, menghasilkan selisih bersih {$laba} ({$statusLaba}). Berdasarkan model Random Forest, esok hari diperkirakan terdapat ±{$predTx} transaksi (±{$predGalon} galon).",
-            'analisis_arus_kas' => "Pos pengeluaran terbesar berasal dari kategori {$topExpText}. Total piutang berjalan di luar kas tunai tercatat {$piutang}, sehingga pengendalian biaya rutin dan penagihan tepat waktu sangat menjaga arus kas harian depot.",
-            'peringatan_piutang' => "Total piutang aktif saat ini mencapai {$piutang}. {$topRcvText} Disarankan menindaklanjuti pelunasan pelanggan tempo sebelum pengantaran batch berikutnya.",
+            'ringkasan_kondisi' => "Periode {$payload['periode']} mencatat omzet {$pemasukan} dan biaya {$pengeluaran} dengan selisih bersih {$laba} ({$statusLaba}). Pada hari {$nextDayLabel}, diperkirakan terdapat sekitar {$predTx} transaksi (±{$predGalon} galon).",
+            'analisis_arus_kas' => "{$topExpText} Pengendalian biaya rutin tersebut serta kelancaran penagihan pelanggan tempo membantu menjaga saldo kas harian tetap sehat.",
+            'peringatan_piutang' => "Total piutang aktif tercatat {$piutang}. {$topRcvText} Disarankan menindaklanjuti pelunasan sebelum pengantaran batch berikutnya.",
             'rekomendasi_aksi' => [
-                "Siapkan stok air baku & galon bersih untuk estimasi ±{$predGalon} galon besok (±{$predMineral} galon Air Mineral dan ±{$predRo} galon Air RO).",
+                "Siapkan stok air baku dan galon bersih untuk estimasi ±{$predGalon} galon ({$predMineral} Air Mineral dan {$predRo} Air RO).",
                 $topRcv
-                    ? "Prioritaskan penagihan piutang {$topRcv['nama_pelanggan']} sebesar {$fmt($topRcv['nominal_piutang'])} guna memperkuat kas masuk harian."
-                    : 'Pertahankan disiplin pencatatan transaksi tunai dan tempo agar arus kas harian tetap sehat.',
+                    ? "Prioritaskan penagihan piutang {$topRcv['nama_pelanggan']} ({$fmt($topRcv['nominal_piutang'])}) untuk memperkuat kas masuk."
+                    : 'Pertahankan disiplin pencatatan transaksi tunai dan tempo agar arus kas harian tetap akurat.',
                 $topExp
-                    ? "Pantau efisiensi biaya {$topExp['kategori']} ({$fmt($topExp['total_rp'])}) agar margin keuntungan bersih tetap terjaga."
+                    ? "Evaluasi efisiensi biaya {$topExp['kategori']} agar margin keuntungan bersih periode berikutnya tetap optimal."
                     : 'Lanjutkan pencatatan rutin biaya operasional harian di modul Pengeluaran.',
             ],
         ];

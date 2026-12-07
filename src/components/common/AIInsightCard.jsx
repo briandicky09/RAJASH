@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Sparkle,
   ArrowClockwise,
-  TrendUp,
   Info,
   Drop,
   CalendarBlank,
@@ -12,10 +11,7 @@ import {
 import { formatRupiah, formatTanggalIndonesia } from '../../utils/formatters';
 
 /**
- * AIInsightCard - Modul Kecerdasan Buatan (SRS Section 4.12: FR-AIE-04, FR-AIE-05, FR-AIE-07, FR-AIE-08)
- * - Proyeksi permintaan harian menggunakan Random Forest Regressor (model_artifacts.joblib / FastAPI)
- * - Ringkasan keuangan otomatis berbasis Generative AI (Gemini) / data aktual
- * - Graceful degradation: jika AI offline, sistem pembukuan inti tetap berjalan (FR-AIE-07)
+ * AIInsightCard - Modul Proyeksi Kebutuhan & Insight Keuangan (SRS FR-AIE-04, FR-AIE-05, FR-AIE-07, FR-AIE-08)
  */
 export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -37,19 +33,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
   const predictions = aiData?.predictions || [];
   const tomorrow = predictions[0] || null;
   const insight = aiData?.insight || null;
-  const metrics = aiData?.model_metrics || {
-    MAE: 3.636,
-    RMSE: 4.517,
-    'sMAPE (%)': 19.18
-  };
-
-  const engineLabel =
-    aiData?.prediction_engine === 'python_fastapi'
-      ? 'Python FastAPI Live'
-      : aiData?.prediction_engine === 'exported_rf_model'
-        ? 'Random Forest Model Aktif'
-        : 'Simulasi Demo';
-
+  const historyEnd = aiData?.history_window?.end || null;
   const busy = isLoading || isRefreshing;
 
   return (
@@ -79,14 +63,16 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
           <div>
             <div className="d-flex flex-wrap align-items-center gap-2">
               <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                Prediksi Permintaan &amp; Insight AI
+                Prediksi Permintaan &amp; Insight Usaha
               </h3>
-              <span className="rj-badge rj-badge-info" style={{ fontSize: '0.7rem' }}>
-                {engineLabel}
-              </span>
+              {aiData?.is_demo && (
+                <span className="rj-badge rj-badge-neutral" style={{ fontSize: '0.7rem' }}>
+                  Mode Simulasi
+                </span>
+              )}
             </div>
             <p className="mb-0 mt-1" style={{ fontSize: '0.8rem', color: 'var(--rj-text-secondary)' }}>
-              Prediksi permintaan galon harian ({aiData?.model_used || 'Random Forest Regressor'}) &amp; analisis keuangan depot.
+              Estimasi kebutuhan galon harian dan ringkasan kondisi keuangan depot.
             </p>
           </div>
         </div>
@@ -114,11 +100,11 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
             color: 'var(--rj-text-secondary)'
           }}
         >
-          Menjalankan model Random Forest untuk memprediksi permintaan 3 hari ke depan...
+          Menghitung estimasi permintaan galon untuk 3 hari ke depan...
         </div>
       ) : (
         <div className="row g-3">
-          {/* Kolom 1: Prediksi Permintaan Harian (Random Forest) */}
+          {/* Kolom 1: Estimasi Kebutuhan Galon */}
           <div className="col-12 col-lg-5">
             <div
               className="p-3 h-100 d-flex flex-column justify-content-between"
@@ -129,7 +115,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
               }}
             >
               <div>
-                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <div className="mb-2">
                   <span
                     style={{
                       fontSize: '0.76rem',
@@ -139,11 +125,10 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                       letterSpacing: '0.02em'
                     }}
                   >
-                    Proyeksi Besok {tomorrow ? `(${tomorrow.hari_id || tomorrow.hari})` : ''}
-                  </span>
-                  <span className="rj-badge rj-badge-info" style={{ fontSize: '0.7rem' }}>
-                    <TrendUp size={12} weight="bold" />
-                    <span>MAE {metrics.MAE ?? 3.64}</span>
+                    Estimasi Hari Berikutnya{' '}
+                    {tomorrow
+                      ? `(${tomorrow.hari_id || tomorrow.hari}, ${formatTanggalIndonesia(tomorrow.tanggal)})`
+                      : ''}
                   </span>
                 </div>
 
@@ -160,7 +145,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                         className="font-tabular fw-semibold"
                         style={{ fontSize: '0.85rem', color: 'var(--rj-primary)' }}
                       >
-                        (~{tomorrow.prediksi_jumlah_transaksi} transaksi)
+                        (~{Math.round(tomorrow.prediksi_jumlah_transaksi)} transaksi)
                       </span>
                     </div>
 
@@ -190,7 +175,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                       </div>
                     )}
 
-                    {/* Horizon 3 Hari */}
+                    {/* Proyeksi 3 Hari */}
                     {predictions.length > 0 && (
                       <div className="d-flex flex-column gap-1 mt-2">
                         <div
@@ -222,7 +207,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                               </span>
                             </span>
                             <span className="font-tabular fw-semibold" style={{ whiteSpace: 'nowrap' }}>
-                              ~{p.prediksi_jumlah_transaksi} tx · {Math.round(p.estimasi_total_galon)} galon
+                              ~{Math.round(p.prediksi_jumlah_transaksi)} tx · {Math.round(p.estimasi_total_galon)} galon
                             </span>
                           </div>
                         ))}
@@ -231,30 +216,27 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                   </>
                 ) : (
                   <p className="mb-0" style={{ fontSize: '0.8rem', color: 'var(--rj-text-secondary)' }}>
-                    Data historis belum mencukupi untuk menjalankan prediksi (minimal 7 hari terakhir).
+                    Data historis belum mencukupi untuk menghitung estimasi (minimal 7 hari terakhir).
                   </p>
                 )}
               </div>
 
-              <div
-                className="mt-3 pt-2 d-flex flex-wrap justify-content-between gap-2"
-                style={{
-                  borderTop: '1px solid var(--rj-border-subtle)',
-                  fontSize: '0.72rem',
-                  color: 'var(--rj-text-secondary)'
-                }}
-              >
-                <span>
-                  Model: <code className="text-dark">{aiData?.model_used || 'Random Forest Regressor'}</code>
-                </span>
-                {metrics['sMAPE (%)'] !== undefined && (
-                  <span>sMAPE: {metrics['sMAPE (%)']}% · RMSE: {metrics.RMSE}</span>
-                )}
-              </div>
+              {historyEnd && (
+                <div
+                  className="mt-3 pt-2"
+                  style={{
+                    borderTop: '1px solid var(--rj-border-subtle)',
+                    fontSize: '0.72rem',
+                    color: 'var(--rj-text-secondary)'
+                  }}
+                >
+                  Basis data transaksi terakhir: <strong>{formatTanggalIndonesia(historyEnd)}</strong>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Kolom 2: Analisis & Rekomendasi Operasional */}
+          {/* Kolom 2: Ringkasan & Rekomendasi Operasional */}
           <div className="col-12 col-lg-7">
             <div
               className="p-3 h-100 d-flex flex-column justify-content-between"
@@ -281,7 +263,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                 {insight?.analisis_arus_kas && (
                   <div>
                     <div className="fw-semibold mb-1" style={{ fontSize: '0.81rem', color: 'var(--rj-text-primary)' }}>
-                      Sorotan Arus Kas &amp; Biaya:
+                      Sorotan Biaya Operasional:
                     </div>
                     <p
                       className="mb-0"
@@ -340,7 +322,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                 )}
               </div>
 
-              {/* Disclaimer Resmi Sesuai SRS FR-AIE-08 */}
+              {/* Disclaimer Non-Teknis (SRS FR-AIE-08) */}
               <div
                 className="d-flex align-items-center gap-1 pt-2 mt-3"
                 style={{
@@ -351,9 +333,9 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
               >
                 <Info size={14} weight="fill" style={{ color: 'var(--rj-primary)', flexShrink: 0 }} />
                 <span>
-                  <strong>Catatan Kepatuhan:</strong>{' '}
+                  <strong>Catatan:</strong>{' '}
                   {aiData?.disclaimer ||
-                    'Hasil prediksi dan analisis AI merupakan estimasi bantuan analisis, bukan angka pembukuan resmi.'}
+                    'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.'}
                 </span>
               </div>
             </div>
