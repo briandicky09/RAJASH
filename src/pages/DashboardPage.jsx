@@ -8,7 +8,6 @@ import {
   Plus,
   Info,
   Drop,
-  TrendUp,
   DownloadSimple,
   CaretDown,
   FilePdf,
@@ -175,8 +174,6 @@ export default function DashboardPage() {
     mineralGalonCount: 0,
     roGalonCount: 0
   };
-
-  const tomorrowPrediction = aiData?.predictions?.[0] || null;
 
   const allLedgerRows = useMemo(() => {
     if (!data) return [];
@@ -529,67 +526,20 @@ export default function DashboardPage() {
           {/* Row 1: Grafik Tren Arus Kas & Jumlah Masing-Masing Jenis Air Terjual */}
           <div className="row g-4">
             <div className="col-12 col-lg-7">
-              <div className="rj-card h-100 p-3 p-md-4 d-flex flex-column justify-content-between">
-                <div>
-                  <div className="mb-3">
-                    <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                      Grafik Time Series Arus Kas
-                    </h3>
-                    <p
-                      className="mb-0 mt-1"
-                      style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
-                    >
-                      Tren harian kas diterima, penjualan kredit, dan pengeluaran ({periodDisplayLabel}).
-                    </p>
-                  </div>
-
-                  <FinancialLineChart series={data?.chartSeries || []} />
-                </div>
-
-                {/* Informasi Estimasi Kebutuhan/Penjualan Besok dari Model Random Forest */}
-                <div
-                  className="mt-3 pt-3"
-                  style={{ borderTop: '1px solid var(--rj-border)' }}
-                >
-                  <div
-                    className="px-3 py-2 d-flex flex-wrap align-items-center gap-2"
-                    style={{
-                      backgroundColor: 'var(--rj-primary-subtle)',
-                      border: '1px solid var(--rj-primary-border)',
-                      borderRadius: '10px',
-                      fontSize: '0.835rem'
-                    }}
+              <div className="rj-card h-100 p-3 p-md-4">
+                <div className="mb-3">
+                  <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+                    Grafik Time Series Arus Kas
+                  </h3>
+                  <p
+                    className="mb-0 mt-1"
+                    style={{ fontSize: '0.82rem', color: 'var(--rj-text-secondary)' }}
                   >
-                    <TrendUp
-                      size={17}
-                      weight="bold"
-                      style={{ color: 'var(--rj-primary)', flexShrink: 0 }}
-                    />
-                    <span style={{ color: 'var(--rj-text-primary)' }}>
-                      {tomorrowPrediction ? (
-                        <>
-                          <strong>
-                            Estimasi hari berikutnya ({tomorrowPrediction.hari_id || tomorrowPrediction.hari},{' '}
-                            {formatTanggalIndonesia(tomorrowPrediction.tanggal)}):
-                          </strong>{' '}
-                          {tomorrowPrediction.estimasi_galon_mineral} galon mineral,{' '}
-                          {tomorrowPrediction.estimasi_galon_ro} galon RO{' '}
-                          <span style={{ color: 'var(--rj-text-secondary)' }}>
-                            (~{Math.round(tomorrowPrediction.prediksi_jumlah_transaksi)} transaksi)
-                          </span>
-                        </>
-                      ) : isAiLoading ? (
-                        <>
-                          <strong>Estimasi hari berikutnya:</strong> Menghitung proyeksi permintaan...
-                        </>
-                      ) : (
-                        <>
-                          <strong>Estimasi hari berikutnya:</strong> Proyeksi siap diperbarui di bawah grafik.
-                        </>
-                      )}
-                    </span>
-                  </div>
+                    Tren harian kas diterima, penjualan kredit, dan pengeluaran ({periodDisplayLabel}).
+                  </p>
                 </div>
+
+                <FinancialLineChart series={data?.chartSeries || []} />
               </div>
             </div>
 
