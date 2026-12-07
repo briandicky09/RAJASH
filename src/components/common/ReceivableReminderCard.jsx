@@ -62,7 +62,7 @@ export default function ReceivableReminderCard({
   return (
     <div
       className="rj-card p-3 p-md-4"
-      style={{ borderColor: 'var(--rj-primary-border)', backgroundColor: 'var(--rj-white)' }}
+      style={{ borderColor: 'var(--rj-border)', backgroundColor: 'var(--rj-white)' }}
     >
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div className="d-flex align-items-start align-items-sm-center gap-2" style={{ flex: '1 1 240px', minWidth: 0 }}>

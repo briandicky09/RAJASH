@@ -20,7 +20,7 @@ export default function SummaryCard({
     <div
       className="rj-card h-100 p-3 p-md-4 d-flex flex-column justify-content-between"
       style={{
-        borderColor: highlightPrimary ? 'var(--rj-primary-border)' : 'var(--rj-border)',
+        borderColor: 'var(--rj-border)',
         backgroundColor: 'var(--rj-white)'
       }}
     >
