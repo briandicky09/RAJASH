@@ -1,0 +1,9 @@
+backend
+ai-service
+Lampiran_Model_AI
+dataset
+docs
+screenshots
+.git
+.venv
+**/__pycache__

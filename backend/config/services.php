@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'ai' => [
+        'url' => env('AI_SERVICE_URL'),
+        'timeout' => (int) env('AI_SERVICE_TIMEOUT', 5),
+        'insight_timeout' => (int) env('AI_INSIGHT_TIMEOUT', 12),
+        'gemini_api_key' => env('GEMINI_API_KEY'),
+    ],
+
 ];

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExpenseController;
@@ -41,6 +42,9 @@ $registerApiRoutes = function () {
     Route::middleware('auth:sanctum')->group(function () {
         // Dashboard & Rekapitulasi Keuangan (FR-02, FR-07 & FR-08)
         Route::get('/dashboard', [DashboardController::class, 'index']);
+
+        // Prediksi AI & Financial Insight (FR-AIE-04, FR-AIE-05, FR-AIE-07)
+        Route::get('/ai/insight', [AiController::class, 'insight']);
 
         // Pemasukan & Validasi Duplikasi (FR-03 & FR-06)
         Route::get('/incomes', [IncomeController::class, 'index']);

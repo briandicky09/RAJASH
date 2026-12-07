@@ -111,6 +111,7 @@ export function prefetchRouteData(routePath) {
 
   if (routePath === '/dashboard') {
     fetchDashboardData({ periodType: 'monthly', month: '2026-11', date: '2026-11-10' }).catch(() => {});
+    fetchAiInsight({ periodType: 'monthly', month: '2026-11', date: '2026-11-10', horizonDays: 3 }).catch(() => {});
   } else if (routePath === '/pemasukan') {
     fetchIncomes({}).catch(() => {});
   } else if (routePath === '/pengeluaran') {
@@ -573,6 +574,100 @@ export function resetDemoStore() {
         expense: dayExpenses
       };
     });
+  }
+
+  export async function fetchAiInsight({
+    periodType = 'monthly',
+    month = '2026-11',
+    date = '2026-11-10',
+    horizonDays = 3,
+    forceRefresh = false
+  } = {}) {
+    const mode = getDataModePreference();
+    const cacheKey = `ai:insight:${periodType}:${month}:${date}:${horizonDays}`;
+
+    if (forceRefresh) {
+      responseCache.delete(cacheKey);
+    }
+
+    if (mode !== 'demo') {
+      try {
+        return await fetchWithCache(cacheKey, async () => {
+          const response = await apiRequest('/ai/insight', {
+            method: 'GET',
+            params: {
+              period_type: periodType,
+              month,
+              date,
+              horizon_days: horizonDays
+            }
+          });
+          notifyBackendStatus(true);
+          return { ...response.data, is_demo: false };
+        });
+      } catch (err) {
+        if (mode === 'live') throw err;
+        notifyBackendStatus(false);
+      }
+    }
+
+    await delay(180);
+    return {
+      prediction_engine: 'demo_fallback',
+      insight_engine: 'demo_fallback',
+      model_used: 'Random Forest Regressor',
+      avg_galon_per_tx: 3.46,
+      model_metrics: {
+        Model: 'Random Forest Regressor',
+        MAE: 3.636,
+        RMSE: 4.517,
+        'MAPE (%)': 22.55,
+        'sMAPE (%)': 19.18
+      },
+      predictions: [
+        {
+          tanggal: '2026-11-11',
+          hari: 'Wednesday',
+          hari_id: 'Rabu',
+          prediksi_jumlah_transaksi: 18.2,
+          estimasi_total_galon: 63.0,
+          estimasi_galon_mineral: 45,
+          estimasi_galon_ro: 18,
+          estimasi_omzet_rp: 260000
+        },
+        {
+          tanggal: '2026-11-12',
+          hari: 'Thursday',
+          hari_id: 'Kamis',
+          prediksi_jumlah_transaksi: 19.1,
+          estimasi_total_galon: 66.1,
+          estimasi_galon_mineral: 48,
+          estimasi_galon_ro: 18,
+          estimasi_omzet_rp: 274000
+        },
+        {
+          tanggal: '2026-11-13',
+          hari: 'Friday',
+          hari_id: 'Jumat',
+          prediksi_jumlah_transaksi: 20.5,
+          estimasi_total_galon: 70.9,
+          estimasi_galon_mineral: 51,
+          estimasi_galon_ro: 20,
+          estimasi_omzet_rp: 295000
+        }
+      ],
+      insight: {
+        ringkasan_kondisi: DEMO_AI_INSIGHT.summary_text,
+        analisis_arus_kas:
+          'Arus kas masuk didominasi penjualan tunai galon Mineral dan RO, dengan biaya operasional terbesar pada pasokan air tangki utama dan BBM becak pengantar.',
+        peringatan_piutang:
+          'Terdapat tagihan piutang aktif yang disarankan untuk ditindaklanjuti sebelum pengantaran akhir pekan.',
+        rekomendasi_aksi: DEMO_AI_INSIGHT.recommendations
+      },
+      disclaimer:
+        'Hasil prediksi Random Forest dan analisis AI merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
+      is_demo: true
+    };
   }
 
   /* ==========================================================================

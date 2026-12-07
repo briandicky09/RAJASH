@@ -17,6 +17,7 @@ import {
 import PageContainer from '../components/layout/PageContainer';
 import SummaryCard from '../components/common/SummaryCard';
 import FinancialLineChart from '../components/common/FinancialLineChart';
+import AIInsightCard from '../components/common/AIInsightCard';
 import ReceivableReminderCard from '../components/common/ReceivableReminderCard';
 import DataTable from '../components/common/DataTable';
 import StatusBadge from '../components/common/StatusBadge';
@@ -24,7 +25,7 @@ import LoadingState from '../components/common/LoadingState';
 import ErrorState from '../components/common/ErrorState';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { fetchDashboardData } from '../services/financeService';
+import { fetchDashboardData, fetchAiInsight } from '../services/financeService';
 import {
   formatRupiah,
   formatTanggalIndonesia,
@@ -49,6 +50,9 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [aiData, setAiData] = useState(null);
+  const [isAiLoading, setIsAiLoading] = useState(true);
+
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const exportMenuRef = useRef(null);
@@ -70,15 +74,40 @@ export default function DashboardPage() {
     }
   }, [periodType, selectedDate, selectedMonth]);
 
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+  const loadAiInsight = useCallback(
+    async (forceRefresh = false) => {
+      setIsAiLoading(true);
+      try {
+        const result = await fetchAiInsight({
+          periodType,
+          date: selectedDate,
+          month: selectedMonth,
+          horizonDays: 3,
+          forceRefresh
+        });
+        setAiData(result);
+      } catch {
+        // Graceful degradation (FR-AIE-07): modul pembukuan tetap berjalan walau AI gagal
+      } finally {
+        setIsAiLoading(false);
+      }
+    },
+    [periodType, selectedDate, selectedMonth]
+  );
 
   useEffect(() => {
-    const handleReset = () => loadDashboard();
+    loadDashboard();
+    loadAiInsight(false);
+  }, [loadDashboard, loadAiInsight]);
+
+  useEffect(() => {
+    const handleReset = () => {
+      loadDashboard();
+      loadAiInsight(true);
+    };
     window.addEventListener('rajash:data-reset', handleReset);
     return () => window.removeEventListener('rajash:data-reset', handleReset);
-  }, [loadDashboard]);
+  }, [loadDashboard, loadAiInsight]);
 
   useEffect(() => {
     if (!exportMenuOpen) return undefined;
@@ -146,6 +175,8 @@ export default function DashboardPage() {
     mineralGalonCount: 0,
     roGalonCount: 0
   };
+
+  const tomorrowPrediction = aiData?.predictions?.[0] || null;
 
   const allLedgerRows = useMemo(() => {
     if (!data) return [];
@@ -515,7 +546,7 @@ export default function DashboardPage() {
                   <FinancialLineChart series={data?.chartSeries || []} />
                 </div>
 
-                {/* Informasi Estimasi Kebutuhan/Penjualan Besok (Tampilan UI) */}
+                {/* Informasi Estimasi Kebutuhan/Penjualan Besok dari Model Random Forest */}
                 <div
                   className="mt-3 pt-3"
                   style={{ borderTop: '1px solid var(--rj-border)' }}
@@ -535,7 +566,26 @@ export default function DashboardPage() {
                       style={{ color: 'var(--rj-primary)', flexShrink: 0 }}
                     />
                     <span style={{ color: 'var(--rj-text-primary)' }}>
-                      <strong>Estimasi besok:</strong> 45 galon mineral, 15 galon RO
+                      {tomorrowPrediction ? (
+                        <>
+                          <strong>
+                            Estimasi besok ({tomorrowPrediction.hari_id || tomorrowPrediction.hari}):
+                          </strong>{' '}
+                          {tomorrowPrediction.estimasi_galon_mineral} galon mineral,{' '}
+                          {tomorrowPrediction.estimasi_galon_ro} galon RO{' '}
+                          <span style={{ color: 'var(--rj-text-secondary)' }}>
+                            (~{tomorrowPrediction.prediksi_jumlah_transaksi} transaksi · Random Forest)
+                          </span>
+                        </>
+                      ) : isAiLoading ? (
+                        <>
+                          <strong>Estimasi besok:</strong> Menghitung prediksi model Random Forest...
+                        </>
+                      ) : (
+                        <>
+                          <strong>Estimasi besok:</strong> Model prediksi siap diperbarui di bawah grafik.
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -649,6 +699,15 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+
+          {/* Row 1.5: Prediksi Permintaan & Insight AI (Tepat di Bawah Grafik Time Series) */}
+          <section aria-label="Prediksi permintaan dan insight AI">
+            <AIInsightCard
+              aiData={aiData}
+              isLoading={isAiLoading}
+              onRefresh={() => loadAiInsight(true)}
+            />
+          </section>
 
           {/* Row 2: Rincian Pengeluaran Operasional */}
           <section aria-label="Rincian pengeluaran operasional">
