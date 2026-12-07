@@ -1800,6 +1800,90 @@ h1, h2, h3, h4, h5, h6 {
   box-shadow: var(--rj-shadow-sm);
 }
 
+/* AI Prediction & Insight Card */
+.rj-ai-card {
+  background: linear-gradient(135deg, #eef5ff 0%, #f7faff 55%, #ecf3ff 100%);
+  border: 1px solid #c7dcfe;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.08);
+  min-width: 0;
+}
+
+.rj-ai-icon-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  color: #2563eb;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 2px 8px rgba(37, 99, 235, 0.12);
+  flex-shrink: 0;
+}
+
+.rj-ai-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0.45rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid #1d4ed8;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  cursor: pointer;
+}
+
+.rj-ai-refresh-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
+  transform: translateY(-1px);
+}
+
+.rj-ai-refresh-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.rj-ai-forecast-panel {
+  background: linear-gradient(180deg, #e7f0ff 0%, #f4f8ff 52%, #ffffff 100%);
+  border: 1.5px solid #9dbcf9;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.06);
+}
+
+.rj-ai-forecast-row {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  font-size: 0.785rem;
+}
+
+.rj-ai-forecast-row--active {
+  background: linear-gradient(90deg, #f0f6ff 0%, #ffffff 100%);
+  border-color: #bfdbfe;
+}
+
+.rj-ai-insight-panel {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.rj-ai-receivable-callout {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  font-size: 0.79rem;
+  color: var(--rj-text-secondary);
+}
+
 /* Status Badges */
 .rj-badge {
   display: inline-flex;

@@ -11,6 +11,23 @@ import {
 import { formatRupiah, formatTanggalIndonesia } from '../../utils/formatters';
 
 /**
+ * Menyorot angka nominal Rupiah dan jumlah transaksi dengan tebal secara aman tanpa HTML injection.
+ */
+function renderHighlightedText(text) {
+  if (!text) return null;
+  const parts = String(text).split(/(Rp[\d.]+|\b\d+\s+transaksi\b)/g);
+  return parts.map((part, idx) =>
+    /^(Rp[\d.]+|\d+\s+transaksi)$/.test(part) ? (
+      <strong key={idx} style={{ color: 'var(--rj-text-primary)', fontWeight: 700 }}>
+        {part}
+      </strong>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
+
+/**
  * AIInsightCard - Modul Proyeksi Kebutuhan & Insight Keuangan (SRS FR-AIE-04, FR-AIE-05, FR-AIE-07, FR-AIE-08)
  */
 export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) {
@@ -37,32 +54,16 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
   const busy = isLoading || isRefreshing;
 
   return (
-    <div
-      className="rj-card p-3 p-md-4"
-      style={{
-        borderColor: 'var(--rj-primary-border)',
-        backgroundColor: 'var(--rj-white)'
-      }}
-    >
+    <div className="rj-ai-card p-3 p-md-4">
       {/* Header */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div className="d-flex align-items-center gap-2">
-          <span
-            className="d-inline-flex align-items-center justify-content-center"
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--rj-primary-subtle)',
-              color: 'var(--rj-primary)',
-              flexShrink: 0
-            }}
-          >
+          <span className="rj-ai-icon-badge d-inline-flex align-items-center justify-content-center">
             <Sparkle size={19} weight="fill" />
           </span>
           <div>
             <div className="d-flex flex-wrap align-items-center gap-2">
-              <h3 className="mb-0" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+              <h3 className="mb-0" style={{ fontSize: '1.08rem', fontWeight: 700, color: '#0f172a' }}>
                 Prediksi Permintaan &amp; Insight Usaha
               </h3>
               {aiData?.is_demo && (
@@ -71,7 +72,7 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                 </span>
               )}
             </div>
-            <p className="mb-0 mt-1" style={{ fontSize: '0.8rem', color: 'var(--rj-text-secondary)' }}>
+            <p className="mb-0 mt-1" style={{ fontSize: '0.81rem', color: 'var(--rj-text-secondary)' }}>
               Estimasi kebutuhan galon harian dan ringkasan kondisi keuangan depot.
             </p>
           </div>
@@ -81,21 +82,17 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
           type="button"
           onClick={handleGenerate}
           disabled={busy}
-          className="btn-rj-secondary py-1 px-3"
-          style={{ fontSize: '0.78rem' }}
+          className="rj-ai-refresh-btn"
         >
-          <ArrowClockwise size={14} className={busy ? 'spin-animation' : ''} />
+          <ArrowClockwise size={14} weight="bold" className={busy ? 'spin-animation' : ''} />
           <span>{busy ? 'Memproses...' : 'Perbarui Prediksi'}</span>
         </button>
       </div>
 
       {isLoading && !aiData ? (
         <div
-          className="p-4 text-center"
+          className="rj-ai-insight-panel p-4 text-center"
           style={{
-            backgroundColor: 'var(--rj-bg)',
-            border: '1px solid var(--rj-border)',
-            borderRadius: '10px',
             fontSize: '0.84rem',
             color: 'var(--rj-text-secondary)'
           }}
@@ -106,21 +103,14 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
         <div className="row g-3">
           {/* Kolom 1: Estimasi Kebutuhan Galon */}
           <div className="col-12 col-lg-5">
-            <div
-              className="p-3 h-100 d-flex flex-column justify-content-between"
-              style={{
-                backgroundColor: 'var(--rj-bg)',
-                border: '1px solid var(--rj-border)',
-                borderRadius: '10px'
-              }}
-            >
+            <div className="rj-ai-forecast-panel p-3 h-100 d-flex flex-column justify-content-between">
               <div>
                 <div className="mb-2">
                   <span
                     style={{
-                      fontSize: '0.76rem',
-                      fontWeight: 700,
-                      color: 'var(--rj-text-secondary)',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      color: '#475569',
                       textTransform: 'uppercase',
                       letterSpacing: '0.02em'
                     }}
@@ -134,16 +124,16 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
 
                 {tomorrow ? (
                   <>
-                    <div className="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+                    <div className="d-flex flex-wrap align-items-baseline gap-2 mb-2">
                       <span
                         className="font-tabular fw-bold"
-                        style={{ fontSize: '1.5rem', color: 'var(--rj-text-primary)', lineHeight: 1.2 }}
+                        style={{ fontSize: '1.7rem', color: '#0f172a', lineHeight: 1.15 }}
                       >
                         ±{Math.round(tomorrow.estimasi_total_galon)} galon
                       </span>
                       <span
                         className="font-tabular fw-semibold"
-                        style={{ fontSize: '0.85rem', color: 'var(--rj-primary)' }}
+                        style={{ fontSize: '0.88rem', color: '#2563eb' }}
                       >
                         (~{Math.round(tomorrow.prediksi_jumlah_transaksi)} transaksi)
                       </span>
@@ -151,25 +141,25 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
 
                     <div
                       className="d-flex flex-wrap align-items-center gap-3 mb-2"
-                      style={{ fontSize: '0.8rem', color: 'var(--rj-text-secondary)' }}
+                      style={{ fontSize: '0.82rem', color: '#334155' }}
                     >
                       <span className="d-inline-flex align-items-center gap-1">
-                        <Drop size={14} weight="fill" style={{ color: 'var(--rj-primary)' }} />
-                        Mineral: <strong style={{ color: 'var(--rj-text-primary)' }}>{tomorrow.estimasi_galon_mineral} galon</strong>
+                        <Drop size={14} weight="fill" style={{ color: '#2563eb' }} />
+                        Mineral: <strong style={{ color: '#0f172a' }}>{tomorrow.estimasi_galon_mineral} galon</strong>
                       </span>
                       <span className="d-inline-flex align-items-center gap-1">
-                        <Drop size={14} weight="fill" style={{ color: '#1D4ED8' }} />
-                        RO: <strong style={{ color: 'var(--rj-text-primary)' }}>{tomorrow.estimasi_galon_ro} galon</strong>
+                        <Drop size={14} weight="fill" style={{ color: '#60a5fa' }} />
+                        RO: <strong style={{ color: '#0f172a' }}>{tomorrow.estimasi_galon_ro} galon</strong>
                       </span>
                     </div>
 
                     {tomorrow.estimasi_omzet_rp > 0 && (
                       <div
                         className="mb-3"
-                        style={{ fontSize: '0.78rem', color: 'var(--rj-text-secondary)' }}
+                        style={{ fontSize: '0.8rem', color: '#475569' }}
                       >
                         Estimasi omzet penjualan:{' '}
-                        <strong className="font-tabular" style={{ color: 'var(--rj-text-primary)' }}>
+                        <strong className="font-tabular" style={{ color: '#0f172a' }}>
                           {formatRupiah(tomorrow.estimasi_omzet_rp)}
                         </strong>
                       </div>
@@ -177,13 +167,12 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
 
                     {/* Proyeksi 3 Hari */}
                     {predictions.length > 0 && (
-                      <div className="d-flex flex-column gap-1 mt-2">
+                      <div className="d-flex flex-column gap-2 mt-2">
                         <div
                           style={{
-                            fontSize: '0.73rem',
+                            fontSize: '0.75rem',
                             fontWeight: 600,
-                            color: 'var(--rj-text-secondary)',
-                            marginBottom: '2px'
+                            color: '#475569'
                           }}
                         >
                           Proyeksi {predictions.length} Hari Ke Depan:
@@ -191,22 +180,20 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                         {predictions.map((p, idx) => (
                           <div
                             key={p.tanggal}
-                            className="px-2 py-1 d-flex align-items-center justify-content-between gap-2"
-                            style={{
-                              backgroundColor: idx === 0 ? 'var(--rj-primary-subtle)' : 'var(--rj-white)',
-                              border: `1px solid ${idx === 0 ? 'var(--rj-primary-border)' : 'var(--rj-border-subtle)'}`,
-                              borderRadius: '8px',
-                              fontSize: '0.77rem'
-                            }}
+                            className={`rj-ai-forecast-row px-3 py-2 d-flex align-items-center justify-content-between gap-2${
+                              idx === 0 ? ' rj-ai-forecast-row--active' : ''
+                            }`}
                           >
-                            <span className="d-inline-flex align-items-center gap-1 text-truncate">
-                              <CalendarBlank size={13} style={{ color: 'var(--rj-primary)', flexShrink: 0 }} />
-                              <strong>{p.hari_id || p.hari}</strong>
-                              <span style={{ color: 'var(--rj-text-secondary)' }}>
-                                ({formatTanggalIndonesia(p.tanggal)})
+                            <span className="d-inline-flex align-items-center gap-2 text-truncate">
+                              <CalendarBlank size={14} style={{ color: '#64748b', flexShrink: 0 }} />
+                              <span style={{ color: '#0f172a' }}>
+                                <strong>{p.hari_id || p.hari}</strong>{' '}
+                                <span style={{ color: '#64748b' }}>
+                                  ({formatTanggalIndonesia(p.tanggal)})
+                                </span>
                               </span>
                             </span>
-                            <span className="font-tabular fw-semibold" style={{ whiteSpace: 'nowrap' }}>
+                            <span className="font-tabular fw-bold" style={{ whiteSpace: 'nowrap', color: '#0f172a' }}>
                               ~{Math.round(p.prediksi_jumlah_transaksi)} tx · {Math.round(p.estimasi_total_galon)} galon
                             </span>
                           </div>
@@ -225,12 +212,13 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                 <div
                   className="mt-3 pt-2"
                   style={{
-                    borderTop: '1px solid var(--rj-border-subtle)',
-                    fontSize: '0.72rem',
-                    color: 'var(--rj-text-secondary)'
+                    borderTop: '1px solid rgba(148, 163, 184, 0.35)',
+                    fontSize: '0.74rem',
+                    color: '#475569'
                   }}
                 >
-                  Basis data transaksi terakhir: <strong>{formatTanggalIndonesia(historyEnd)}</strong>
+                  Basis data transaksi terakhir:{' '}
+                  <strong style={{ color: '#0f172a' }}>{formatTanggalIndonesia(historyEnd)}</strong>
                 </div>
               )}
             </div>
@@ -238,81 +226,66 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
 
           {/* Kolom 2: Ringkasan & Rekomendasi Operasional */}
           <div className="col-12 col-lg-7">
-            <div
-              className="p-3 h-100 d-flex flex-column justify-content-between"
-              style={{
-                backgroundColor: 'var(--rj-bg)',
-                border: '1px solid var(--rj-border)',
-                borderRadius: '10px'
-              }}
-            >
-              <div className="d-flex flex-column gap-2">
+            <div className="rj-ai-insight-panel p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+              <div className="d-flex flex-column gap-3">
                 <div>
-                  <div className="fw-semibold mb-1" style={{ fontSize: '0.83rem', color: 'var(--rj-text-primary)' }}>
+                  <div className="fw-bold mb-1" style={{ fontSize: '0.85rem', color: '#0f172a' }}>
                     Ringkasan Kondisi Keuangan:
                   </div>
                   <p
                     className="mb-0"
-                    style={{ fontSize: '0.805rem', color: 'var(--rj-text-secondary)', lineHeight: 1.5 }}
+                    style={{ fontSize: '0.815rem', color: '#475569', lineHeight: 1.52 }}
                   >
-                    {insight?.ringkasan_kondisi ||
-                      'Ringkasan kondisi keuangan akan tampil setelah data periode berhasil dimuat.'}
+                    {insight?.ringkasan_kondisi
+                      ? renderHighlightedText(insight.ringkasan_kondisi)
+                      : 'Ringkasan kondisi keuangan akan tampil setelah data periode berhasil dimuat.'}
                   </p>
                 </div>
 
                 {insight?.analisis_arus_kas && (
                   <div>
-                    <div className="fw-semibold mb-1" style={{ fontSize: '0.81rem', color: 'var(--rj-text-primary)' }}>
+                    <div className="fw-bold mb-1" style={{ fontSize: '0.835rem', color: '#0f172a' }}>
                       Sorotan Biaya Operasional:
                     </div>
                     <p
                       className="mb-0"
-                      style={{ fontSize: '0.795rem', color: 'var(--rj-text-secondary)', lineHeight: 1.48 }}
+                      style={{ fontSize: '0.805rem', color: '#475569', lineHeight: 1.5 }}
                     >
-                      {insight.analisis_arus_kas}
+                      {renderHighlightedText(insight.analisis_arus_kas)}
                     </p>
                   </div>
                 )}
 
                 {insight?.peringatan_piutang && (
-                  <div
-                    className="px-2 py-2 d-flex align-items-start gap-2"
-                    style={{
-                      backgroundColor: 'var(--rj-white)',
-                      border: '1px solid var(--rj-border-subtle)',
-                      borderRadius: '8px',
-                      fontSize: '0.785rem',
-                      color: 'var(--rj-text-secondary)'
-                    }}
-                  >
+                  <div className="rj-ai-receivable-callout px-3 py-2 d-flex align-items-start gap-2">
                     <WarningCircle
-                      size={16}
+                      size={17}
                       weight="fill"
-                      style={{ color: '#D97706', flexShrink: 0, marginTop: '2px' }}
+                      style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }}
                     />
-                    <span>
-                      <strong style={{ color: 'var(--rj-text-primary)' }}>Piutang:</strong>{' '}
-                      {insight.peringatan_piutang}
+                    <span style={{ lineHeight: 1.48 }}>
+                      <strong style={{ color: '#0f172a' }}>Piutang:</strong>{' '}
+                      {renderHighlightedText(insight.peringatan_piutang)}
                     </span>
                   </div>
                 )}
 
                 {Array.isArray(insight?.rekomendasi_aksi) && insight.rekomendasi_aksi.length > 0 && (
                   <div>
-                    <div className="fw-semibold mb-1" style={{ fontSize: '0.81rem', color: 'var(--rj-text-primary)' }}>
+                    <div className="fw-bold mb-2" style={{ fontSize: '0.835rem', color: '#0f172a' }}>
                       Rekomendasi Aksi Operasional:
                     </div>
-                    <ul className="list-unstyled mb-0 d-flex flex-column gap-1">
+                    <ul className="list-unstyled mb-0 d-flex flex-column gap-2">
                       {insight.rekomendasi_aksi.slice(0, 3).map((rec, i) => (
                         <li
                           key={i}
                           className="d-flex align-items-start gap-2"
-                          style={{ fontSize: '0.785rem', color: 'var(--rj-text-secondary)', lineHeight: 1.4 }}
+                          style={{ fontSize: '0.8rem', color: '#475569', lineHeight: 1.45 }}
                         >
                           <CheckCircle
-                            size={15}
+                            size={16}
                             weight="fill"
-                            style={{ color: 'var(--rj-primary)', flexShrink: 0, marginTop: '2px' }}
+                            style={{ color: '#2563eb', flexShrink: 0, marginTop: '2px' }}
                           />
                           <span>{rec}</span>
                         </li>
@@ -324,16 +297,16 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
 
               {/* Disclaimer Non-Teknis (SRS FR-AIE-08) */}
               <div
-                className="d-flex align-items-center gap-1 pt-2 mt-3"
+                className="d-flex align-items-center gap-2 pt-2 mt-3"
                 style={{
-                  borderTop: '1px solid var(--rj-border-subtle)',
-                  fontSize: '0.72rem',
-                  color: 'var(--rj-text-secondary)'
+                  borderTop: '1px solid #e2e8f0',
+                  fontSize: '0.74rem',
+                  color: '#64748b'
                 }}
               >
-                <Info size={14} weight="fill" style={{ color: 'var(--rj-primary)', flexShrink: 0 }} />
+                <Info size={15} weight="fill" style={{ color: '#2563eb', flexShrink: 0 }} />
                 <span>
-                  <strong>Catatan:</strong>{' '}
+                  <strong style={{ color: '#334155' }}>Catatan:</strong>{' '}
                   {aiData?.disclaimer ||
                     'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.'}
                 </span>
