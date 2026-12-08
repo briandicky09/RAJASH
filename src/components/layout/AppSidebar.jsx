@@ -125,20 +125,6 @@ export default function AppSidebar({ isOpen, onClose }) {
               );
             })}
           </nav>
-
-          {/* Info Usaha Ringkas */}
-          <div
-            className="mt-4 p-3"
-            style={{
-              backgroundColor: 'var(--rj-bg)',
-              border: '1px solid var(--rj-border)',
-              borderRadius: '10px'
-            }}
-          >
-            <div style={{ fontSize: '0.72rem', lineHeight: 1.45, color: 'var(--rj-text-secondary)' }}>
-              Jln. Lamreung No. 16, Simpang Tujoeh, Kec. Ulee Kareng
-            </div>
-          </div>
         </div>
 
         {/* Bagian Bawah: Identitas Owner & Tombol Logout */}
@@ -168,6 +154,16 @@ export default function AppSidebar({ isOpen, onClose }) {
               }}
             >
               {user?.role || 'Owner UMKM RAJASH'}
+            </div>
+            <div
+              className="mt-1"
+              style={{
+                fontSize: '0.71rem',
+                lineHeight: 1.4,
+                color: 'var(--rj-text-secondary)'
+              }}
+            >
+              Jln. Lamreung No. 16, Simpang Tujoeh, Kec. Ulee Kareng
             </div>
           </div>
 
