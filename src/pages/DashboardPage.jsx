@@ -6,7 +6,6 @@ import {
   Wallet,
   Notebook,
   Plus,
-  Info,
   Drop,
   DownloadSimple,
   CaretDown,
@@ -445,30 +444,6 @@ export default function DashboardPage() {
         <ErrorState message={error} onRetry={loadDashboard} />
       ) : (
         <div className="d-flex flex-column gap-4">
-          {/* Penjelasan Periode Aktif & Transparansi Logika Keuangan (BR-02 & BR-04) */}
-          <div
-            className="rj-card p-3 d-flex align-items-start gap-2"
-            style={{
-              backgroundColor: 'var(--rj-primary-subtle)',
-              borderColor: 'var(--rj-primary-border)',
-              fontSize: '0.8125rem'
-            }}
-          >
-            <Info
-              size={18}
-              weight="fill"
-              style={{ color: 'var(--rj-primary)', flexShrink: 0, marginTop: '2px' }}
-            />
-            <div>
-              <strong style={{ color: 'var(--rj-text-primary)' }}>{periodDisplayLabel}:</strong>{' '}
-              <span style={{ color: 'var(--rj-text-secondary)' }}>
-                Sesuai aturan <strong>BR-02 &amp; BR-04</strong>, uang kas masuk dihitung dari{' '}
-                <strong>penjualan tunai</strong> ditambah <strong>pelunasan piutang yang diterima</strong>.
-                Penjualan kredit dicatat sebagai piutang dan belum masuk kas sebelum dilunasi.
-              </span>
-            </div>
-          </div>
-
           {/* 4 Summary Cards Utama */}
           <section aria-label="Metrik utama keuangan">
             <div className="row g-3">

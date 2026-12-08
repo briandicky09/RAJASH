@@ -43,8 +43,8 @@ export default function SummaryCard({
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                backgroundColor: highlightPrimary ? 'var(--rj-primary-subtle)' : 'var(--rj-bg)',
-                color: highlightPrimary ? 'var(--rj-primary)' : 'var(--rj-text-secondary)',
+                backgroundColor: 'var(--rj-bg)',
+                color: 'var(--rj-text-secondary)',
                 border: '1px solid var(--rj-border)'
               }}
             >
