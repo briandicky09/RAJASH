@@ -10,7 +10,6 @@ use App\Models\Receivable;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class IncomeController extends Controller
 {
@@ -54,7 +53,8 @@ class IncomeController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search, $likeOp) {
-                $q->where('customer_name', $likeOp, "%{$search}%")
+                $q->where('id', $likeOp, "%{$search}%")
+                  ->orWhere('customer_name', $likeOp, "%{$search}%")
                   ->orWhere('raw_customer_name', $likeOp, "%{$search}%")
                   ->orWhere('description', $likeOp, "%{$search}%")
                   ->orWhere('water_type', $likeOp, "%{$search}%");
@@ -140,23 +140,39 @@ class IncomeController extends Controller
         $validated = $request->validated();
 
         $dateFormatted = Carbon::parse($validated['date'])->format('Ymd');
-        $randomSuffix = strtoupper(Str::random(4));
-        $incomeId = 'INC-' . $dateFormatted . '-' . $randomSuffix;
+        $nextOrderNum = $this->generateNextOrderNumber();
+        $incomeId = 'OR-' . $nextOrderNum;
 
         $paymentMethod = $validated['payment_method'];
         $status = ($paymentMethod === 'Tunai') ? 'Lunas' : 'Belum Lunas';
 
         $customerName = !empty($validated['customer_name']) ? trim($validated['customer_name']) : 'Pelanggan Depot Langsung';
+        $waterType = $validated['water_type'] ?? 'Air Mineral';
         $roQty = (float) ($validated['ro_quantity'] ?? 0);
         $bsQty = (float) ($validated['bs_quantity'] ?? 0);
         $totalQty = (float) ($validated['quantity'] ?? ($roQty + $bsQty));
+
+        if ($roQty <= 0 && $bsQty <= 0 && $totalQty > 0) {
+            if (str_contains((string) $waterType, 'RO')) {
+                $roQty = $totalQty;
+            } else {
+                $bsQty = $totalQty;
+            }
+        }
+
+        $userDesc = trim((string) ($validated['description'] ?? ''));
+        $statusText = $paymentMethod === 'Tunai' ? 'Sudah Bayar' : 'Piutang Tempo';
+        $defaultDetail = 'RO: ' . (int) $roQty . ', BS: ' . (int) $bsQty . ' • ' . $statusText;
+        $finalDescription = $userDesc !== ''
+            ? (str_starts_with($userDesc, $incomeId) ? $userDesc : "{$incomeId} • {$userDesc}")
+            : "{$incomeId} • {$defaultDetail}";
 
         $income = Income::create([
             'id' => $incomeId,
             'date' => $validated['date'],
             'customer_name' => $customerName,
             'raw_customer_name' => $customerName,
-            'water_type' => $validated['water_type'] ?? 'Air Mineral',
+            'water_type' => $waterType,
             'ro_quantity' => $roQty,
             'bs_quantity' => $bsQty,
             'ro_price' => $validated['ro_price'] ?? 5000.00,
@@ -166,13 +182,14 @@ class IncomeController extends Controller
             'amount' => $validated['amount'],
             'payment_method' => $paymentMethod,
             'status' => $status,
-            'description' => $validated['description'] ?? null,
+            'description' => $finalDescription,
             'data_source' => 'application',
+            'raw_reference' => $incomeId,
         ]);
 
         // Otomatis buat entitas piutang jika Kredit
         if ($paymentMethod === 'Kredit' && $income->amount > 0) {
-            $receivableId = 'RCV-' . $dateFormatted . '-' . $randomSuffix;
+            $receivableId = 'RCV-' . $dateFormatted . '-' . $nextOrderNum;
             Receivable::create([
                 'id' => $receivableId,
                 'income_id' => $income->id,
@@ -183,7 +200,7 @@ class IncomeController extends Controller
                 'paid_amount' => 0,
                 'remaining_amount' => $income->amount,
                 'status' => 'Belum Lunas',
-                'description' => $income->description ?? ('Piutang pesanan ' . $income->water_type . ' (' . $income->quantity . ' galon)'),
+                'description' => $income->description,
                 'data_source' => 'application',
             ]);
         }
@@ -192,6 +209,30 @@ class IncomeController extends Controller
             'message' => 'Pemasukan berhasil dicatat',
             'data' => $income,
         ], 201);
+    }
+
+    private function generateNextOrderNumber(): int
+    {
+        $existingIds = DB::table('incomes')
+            ->where('id', 'like', 'OR-%')
+            ->pluck('id');
+
+        $maxNumber = 0;
+        foreach ($existingIds as $id) {
+            if (preg_match('/^OR-(\d+)$/', (string) $id, $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                }
+            }
+        }
+
+        $next = $maxNumber + 1;
+        while (DB::table('incomes')->where('id', 'OR-' . $next)->exists()) {
+            $next++;
+        }
+
+        return $next;
     }
 
     public function destroy($id)

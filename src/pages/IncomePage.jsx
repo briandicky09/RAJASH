@@ -191,16 +191,17 @@ export default function IncomePage() {
   const executeSaveIncome = async () => {
     setIsSubmitting(true);
     try {
-      await createIncome(formData);
+      const saved = await createIncome(formData);
+      const orderNo = saved?.data?.id ? ` (${saved.data.id})` : '';
       setDuplicateAlert({ isOpen: false, matches: [] });
       setIsFormOpen(false);
 
       showToast({
-        title: 'Pemasukan Berhasil Disimpan',
+        title: `Pemasukan Berhasil Disimpan${orderNo}`,
         message:
           formData.payment_method === 'Kredit'
             ? `Transaksi tempo ${formData.quantity} galon (${formatRupiah(formData.amount)}) dicatat ke daftar piutang ${formData.customer_name}.`
-        : `Pemasukan tunai ${formData.quantity} galon (${formatRupiah(formData.amount)}) berhasil ditambahkan ke kas.`,
+            : `Pemasukan tunai ${formData.quantity} galon (${formatRupiah(formData.amount)}) berhasil ditambahkan ke kas.`,
         type: 'success'
       });
 
@@ -280,7 +281,11 @@ const columns = [
         <div>
           <div className="fw-semibold">{row.customer_name || 'Pelanggan Depot Langsung'}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--rj-text-secondary)' }}>
-            {row.description || '-'}
+            {row.description
+              ? (row.id && !String(row.description).includes(row.id)
+                  ? `${row.id} • ${row.description}`
+                  : row.description)
+              : (row.id || '-')}
           </div>
         </div>
     )
@@ -476,11 +481,17 @@ return (
                 <div style={{ fontSize: '0.78rem', color: 'var(--rj-text-secondary)' }}>
                   {row.water_type || 'Air Mineral'} - {Number(row.quantity ?? 0)} galon @ {formatRupiah(row.unit_price ?? 0)}
                 </div>
-                {row.description && (
+                {row.description ? (
                   <div className="mt-1" style={{ fontSize: '0.76rem', color: 'var(--rj-text-secondary)' }}>
-                    {row.description}
+                    {row.id && !String(row.description).includes(row.id)
+                      ? `${row.id} • ${row.description}`
+                      : row.description}
                   </div>
-                )}
+                ) : row.id ? (
+                  <div className="mt-1" style={{ fontSize: '0.76rem', color: 'var(--rj-text-secondary)' }}>
+                    {row.id}
+                  </div>
+                ) : null}
                 <div
                   className="d-flex justify-content-between align-items-center pt-2 mt-2"
                   style={{ borderTop: '1px solid var(--rj-border-subtle)' }}

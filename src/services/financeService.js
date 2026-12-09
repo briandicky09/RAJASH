@@ -834,12 +834,24 @@ export function resetDemoStore() {
     await delay(250);
     const { incomes, expenses, receivables } = loadDemoStore();
     const dateCompact = date.replace(/-/g, '');
-    const seq = String(incomes.length + 1).padStart(2, '0');
-    const incomeId = `INC-${dateCompact}-${seq}`;
-    const receivableId = payment_method === 'Kredit' ? `RCV-${dateCompact}-${seq}` : null;
+    let maxOrder = 0;
+    incomes.forEach((item) => {
+      const m = /^OR-(\d+)$/.exec(String(item.id || '').trim());
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxOrder) maxOrder = n;
+      }
+    });
+    const nextOrderNum = maxOrder > 0 ? maxOrder + 1 : incomes.length + 1;
+    const incomeId = `OR-${nextOrderNum}`;
+    const receivableId = payment_method === 'Kredit' ? `RCV-${dateCompact}-${nextOrderNum}` : null;
 
     const finalCustomerName = String(customer_name || '').trim() || 'Pelanggan Depot Langsung';
-    const finalDescription = String(description || '').trim() || `${numericQty} galon ${water_type}`;
+    const cleanDesc = String(description || '').trim();
+    const statusText = payment_method === 'Tunai' ? 'Sudah Bayar' : 'Piutang Tempo';
+    const finalDescription = cleanDesc
+      ? (cleanDesc.startsWith(incomeId) ? cleanDesc : `${incomeId} • ${cleanDesc}`)
+      : `${incomeId} • ${numericQty} galon ${water_type} • ${statusText}`;
 
     const newIncome = {
       id: incomeId,
