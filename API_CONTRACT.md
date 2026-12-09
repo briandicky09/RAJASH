@@ -220,3 +220,50 @@ Seluruh fungsi ringkasan Dashboard dan Rekapitulasi Keuangan digabung dalam satu
 - **Aturan Validasi Backend:**
   - `amount >= 1` dan `amount <= remaining_amount`
   - Jika `remaining_amount - amount == 0`, status otomatis berubah menjadi `"Lunas"`.
+
+---
+
+## 6. Prediksi Permintaan & Layanan Generative AI (`FR-AIE`)
+
+Seluruh akses frontend ke layanan prediksi Data Science dan Generative AI melewati Backend REST API Laravel (bukan langsung dari browser ke LLM/ML service), dengan penyimpanan riwayat otomatis ke tabel `ai_insights`.
+
+### 6.1 Endpoint Terpadu Backend Laravel
+- **Ambil Prediksi & Insight Terbaru (serta simpan riwayat):** `GET /api/v1/ai/insight`
+  - **Query Params:** `period_type`, `date`, `month`, `horizon_days` (`1..7`, default `3`), `refresh` (`0|1`), `data_source`
+  - **Response `200 OK`:**
+    ```json
+    {
+      "data": {
+        "prediction_engine": "python_fastapi | exported_rf_model",
+        "insight_engine": "python_gemini | gemini_direct | data_driven_summary",
+        "model_used": "Random Forest Regressor",
+        "predictions": [
+          {
+            "tanggal": "2026-10-24",
+            "hari_id": "Sabtu",
+            "prediksi_jumlah_transaksi": 20.5,
+            "estimasi_total_galon": 71.0,
+            "estimasi_galon_mineral": 34,
+            "estimasi_galon_ro": 37,
+            "estimasi_omzet_rp": 312155
+          }
+        ],
+        "insight": {
+          "ringkasan_kondisi": "...",
+          "analisis_arus_kas": "...",
+          "peringatan_piutang": "...",
+          "rekomendasi_aksi": ["...", "...", "..."]
+        },
+        "saved_insight_id": 1,
+        "history_count": 1,
+        "recent_history": [],
+        "status_notice": null
+      }
+    }
+    ```
+- **Daftar Riwayat Analisis AI Tersimpan:** `GET /api/v1/ai/history` (`limit` default `10`, maks `30`)
+
+### 6.2 Kontrak Microservice AI Python (`ai-service`, FastAPI)
+- **`GET /health`** — Cek status service, model aktif (`Random Forest Regressor`), dan ketersediaan `GEMINI_API_KEY`.
+- **`POST /predict`** — Menerima `recent_history` (minimal 7 hari berurutan: `tanggal`, `jumlah_transaksi`, `total_galon`) dan `horizon_days` (`1-7`), mengembalikan array `predictions`.
+- **`POST /generate-insight`** — Menerima rekap `periode`, `total_pemasukan_rp`, `total_pengeluaran_rp`, `laba_bersih_rp`, `rincian_pengeluaran`, `total_piutang_aktif_rp`, `daftar_piutang_terbesar`, dan hasil prediksi besok, mengembalikan analisis terstruktur dari Gemini API (`gemini-3.5-flash-lite`).

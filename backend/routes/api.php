@@ -45,6 +45,7 @@ $registerApiRoutes = function () {
 
         // Prediksi AI & Financial Insight (FR-AIE-04, FR-AIE-05, FR-AIE-07)
         Route::get('/ai/insight', [AiController::class, 'insight']);
+        Route::get('/ai/history', [AiController::class, 'history']);
 
         // Pemasukan & Validasi Duplikasi (FR-03 & FR-06)
         Route::get('/incomes', [IncomeController::class, 'index']);

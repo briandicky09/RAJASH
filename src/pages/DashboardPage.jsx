@@ -50,6 +50,7 @@ export default function DashboardPage() {
 
   const [aiData, setAiData] = useState(null);
   const [isAiLoading, setIsAiLoading] = useState(true);
+  const [aiError, setAiError] = useState('');
 
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -75,6 +76,7 @@ export default function DashboardPage() {
   const loadAiInsight = useCallback(
     async (forceRefresh = false) => {
       setIsAiLoading(true);
+      setAiError('');
       try {
         const result = await fetchAiInsight({
           periodType,
@@ -84,13 +86,23 @@ export default function DashboardPage() {
           forceRefresh
         });
         setAiData(result);
-      } catch {
-        // Graceful degradation (FR-AIE-07): modul pembukuan tetap berjalan walau AI gagal
+      } catch (err) {
+        const msg =
+          err?.message ||
+          'Layanan prediksi & analisis AI gagal diakses. Data pembukuan utama tetap dapat digunakan.';
+        setAiError(msg);
+        if (forceRefresh) {
+          showToast({
+            title: 'Layanan AI Bermasalah',
+            message: msg,
+            type: 'error'
+          });
+        }
       } finally {
         setIsAiLoading(false);
       }
     },
-    [periodType, selectedDate, selectedMonth]
+    [periodType, selectedDate, selectedMonth, showToast]
   );
 
   useEffect(() => {
@@ -631,6 +643,7 @@ export default function DashboardPage() {
             <AIInsightCard
               aiData={aiData}
               isLoading={isAiLoading}
+              errorMessage={aiError}
               onRefresh={() => loadAiInsight(true)}
             />
           </section>

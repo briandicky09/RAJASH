@@ -585,6 +585,7 @@ export function resetDemoStore() {
   } = {}) {
     const mode = getDataModePreference();
     const cacheKey = `ai:insight:${periodType}:${month}:${date}:${horizonDays}`;
+    let fallbackNotice = null;
 
     if (forceRefresh) {
       responseCache.delete(cacheKey);
@@ -599,7 +600,8 @@ export function resetDemoStore() {
               period_type: periodType,
               month,
               date,
-              horizon_days: horizonDays
+              horizon_days: horizonDays,
+              refresh: forceRefresh ? 1 : undefined
             }
           });
           notifyBackendStatus(true);
@@ -608,6 +610,7 @@ export function resetDemoStore() {
       } catch (err) {
         if (mode === 'live') throw err;
         notifyBackendStatus(false);
+        fallbackNotice = `Layanan AI backend gagal diakses (${err?.message || 'koneksi terputus'}). Menampilkan estimasi simulasi lokal.`;
       }
     }
 
@@ -664,10 +667,21 @@ export function resetDemoStore() {
           'Terdapat tagihan piutang aktif yang disarankan untuk ditindaklanjuti sebelum pengantaran akhir pekan.',
         rekomendasi_aksi: DEMO_AI_INSIGHT.recommendations
       },
+      status_notice: fallbackNotice,
       disclaimer:
         'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
       is_demo: true
     };
+  }
+
+  export async function fetchAiHistory(limit = 10) {
+    const mode = getDataModePreference();
+    if (mode === 'demo') return [];
+    const response = await apiRequest('/ai/history', {
+      method: 'GET',
+      params: { limit }
+    });
+    return response.data || [];
   }
 
   /* ==========================================================================

@@ -8,7 +8,8 @@ import {
   CheckCircle,
   WarningCircle,
   TrendUp,
-  CaretUp
+  CaretUp,
+  ClockCounterClockwise
 } from '@phosphor-icons/react';
 import { formatRupiah, formatTanggalIndonesia } from '../../utils/formatters';
 
@@ -32,9 +33,10 @@ function renderHighlightedText(text) {
 /**
  * AIInsightCard - Modul Proyeksi Kebutuhan & Insight Keuangan (SRS FR-AIE-04, FR-AIE-05, FR-AIE-07, FR-AIE-08)
  */
-export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) {
+export default function AIInsightCard({ aiData, onRefresh, isLoading = false, errorMessage = '' }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const handleOpenPrediction = async () => {
     setIsExpanded(true);
@@ -66,6 +68,9 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
   const tomorrow = predictions[0] || null;
   const insight = aiData?.insight || null;
   const historyEnd = aiData?.history_window?.end || null;
+  const recentHistory = aiData?.recent_history || [];
+  const historyCount = aiData?.history_count || recentHistory.length || 0;
+  const noticeText = errorMessage || aiData?.status_notice || '';
   const busy = isLoading || isRefreshing;
 
   return (
@@ -131,6 +136,36 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
       {/* Konten Prediksi & Insight (Muncul dengan animasi smooth saat diklik) */}
       <div className={`rj-ai-collapse${isExpanded ? ' rj-ai-collapse--open' : ''}`} aria-hidden={!isExpanded}>
         <div className="rj-ai-collapse-inner">
+          {noticeText && (
+            <div
+              className="mb-3 px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2"
+              role="status"
+              style={{
+                backgroundColor: errorMessage ? '#fef2f2' : '#fffbeb',
+                border: `1px solid ${errorMessage ? '#fecaca' : '#fde68a'}`,
+                color: errorMessage ? '#991b1b' : '#92400e',
+                borderRadius: '10px',
+                fontSize: '0.79rem'
+              }}
+            >
+              <span className="d-flex align-items-center gap-2">
+                <WarningCircle size={16} weight="fill" style={{ flexShrink: 0 }} />
+                <span>{noticeText}</span>
+              </span>
+              {errorMessage && (
+                <button
+                  type="button"
+                  onClick={handleGenerate}
+                  disabled={busy}
+                  className="rj-ai-secondary-btn py-1 px-2"
+                  style={{ fontSize: '0.74rem' }}
+                >
+                  Coba Lagi
+                </button>
+              )}
+            </div>
+          )}
+
           {isLoading && !aiData ? (
             <div
               className="rj-ai-insight-panel rj-ai-panel-animate p-4 text-center"
@@ -140,6 +175,16 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
               }}
             >
               Menghitung estimasi permintaan galon untuk 3 hari ke depan...
+            </div>
+          ) : errorMessage && !aiData ? (
+            <div
+              className="rj-ai-insight-panel rj-ai-panel-animate p-4 text-center"
+              style={{
+                fontSize: '0.84rem',
+                color: '#991b1b'
+              }}
+            >
+              {errorMessage}
             </div>
           ) : (
             <div className="row g-3">
@@ -337,21 +382,76 @@ export default function AIInsightCard({ aiData, onRefresh, isLoading = false }) 
                     )}
                   </div>
 
-                  {/* Disclaimer Non-Teknis (SRS FR-AIE-08) */}
-                  <div
-                    className="d-flex align-items-center gap-2 pt-2 mt-3"
-                    style={{
-                      borderTop: '1px solid #e2e8f0',
-                      fontSize: '0.74rem',
-                      color: '#64748b'
-                    }}
-                  >
-                    <Info size={15} weight="fill" style={{ color: '#2563eb', flexShrink: 0 }} />
-                    <span>
-                      <strong style={{ color: '#334155' }}>Catatan:</strong>{' '}
-                      {aiData?.disclaimer ||
-                        'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.'}
-                    </span>
+                  <div>
+                    {showHistory && recentHistory.length > 0 && (
+                      <div
+                        className="mt-3 p-2"
+                        style={{
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '10px',
+                          fontSize: '0.74rem'
+                        }}
+                      >
+                        <div className="fw-semibold mb-1" style={{ color: '#0f172a' }}>
+                          Riwayat Analisis Tersimpan di Database ({historyCount} total):
+                        </div>
+                        <div className="d-flex flex-column gap-1">
+                          {recentHistory.map((item) => (
+                            <div
+                              key={item.id}
+                              className="d-flex flex-wrap justify-content-between gap-2 py-1"
+                              style={{ borderTop: '1px solid #e2e8f0', color: '#475569' }}
+                            >
+                              <span>
+                                <strong>{item.periode}</strong> · ±{Math.round(item.predicted_tomorrow_galon || 0)} galon
+                              </span>
+                              <span style={{ color: '#64748b' }}>
+                                {item.created_at
+                                  ? new Date(item.created_at).toLocaleString('id-ID', {
+                                      day: '2-digit',
+                                      month: 'short',
+                                      hour: '2-digit',
+                                      minute: '2-digit'
+                                    })
+                                  : '-'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Disclaimer Non-Teknis & Toggle Riwayat (SRS FR-AIE-08) */}
+                    <div
+                      className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 mt-3"
+                      style={{
+                        borderTop: '1px solid #e2e8f0',
+                        fontSize: '0.74rem',
+                        color: '#64748b'
+                      }}
+                    >
+                      <span className="d-flex align-items-center gap-2">
+                        <Info size={15} weight="fill" style={{ color: '#2563eb', flexShrink: 0 }} />
+                        <span>
+                          <strong style={{ color: '#334155' }}>Catatan:</strong>{' '}
+                          {aiData?.disclaimer ||
+                            'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.'}
+                        </span>
+                      </span>
+
+                      {recentHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowHistory((prev) => !prev)}
+                          className="btn-rj-ghost py-1 px-2"
+                          style={{ fontSize: '0.73rem', color: '#2563eb' }}
+                        >
+                          <ClockCounterClockwise size={14} />
+                          <span>{showHistory ? 'Tutup Riwayat' : `Riwayat (${historyCount})`}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

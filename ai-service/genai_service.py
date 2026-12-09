@@ -32,8 +32,10 @@ def generate_financial_insight(payload: dict) -> dict:
     serta langkah persiapan stok/operasional menghadapi prediksi pesanan ke depan.
     """
 
+    model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model=model_name,
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,

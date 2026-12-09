@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiInsight;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\Receivable;
 use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 
 class AiController extends Controller
 {
@@ -44,6 +47,7 @@ class AiController extends Controller
         $date = $request->query('date', Carbon::now()->format('Y-m-d'));
         $dataSource = $request->query('data_source');
         $horizonDays = max(1, min(7, (int) $request->query('horizon_days', 3)));
+        $isRefresh = $request->boolean('refresh', false);
 
         // 1. Cari tanggal transaksi terbaru sebagai basis time-series (hindari window kosong bila filter bulan ke depan)
         $latestQuery = Income::query();
@@ -143,6 +147,7 @@ class AiController extends Controller
         $avgGalonPerTx = 3.46;
         $evaluationTable = [];
         $rawPredictions = null;
+        $serviceNotices = [];
 
         if ($aiBaseUrl !== '') {
             try {
@@ -160,9 +165,11 @@ class AiController extends Controller
                         $evaluationTable = is_array($body['evaluation_table'] ?? null) ? $body['evaluation_table'] : [];
                         $predictionEngine = 'python_fastapi';
                     }
+                } else {
+                    $serviceNotices[] = 'Layanan prediksi Python merespons status ' . $predictResp->status() . ', beralih ke model cadangan lokal.';
                 }
             } catch (\Throwable) {
-                // Graceful fallback ke model Random Forest terekspor bila service Python sedang tidur/offline
+                $serviceNotices[] = 'Layanan prediksi Python sedang tidak terjangkau, menggunakan model cadangan yang sama secara otomatis.';
             }
         }
 
@@ -219,16 +226,19 @@ class AiController extends Controller
                     }
                 }
             } catch (\Throwable) {
-                // Fallback gracefully
+                // Lanjutkan ke fallback Gemini langsung atau ringkasan deterministik
             }
         }
 
         if ($insight === null) {
             $geminiKey = (string) config('services.ai.gemini_api_key');
             if ($geminiKey !== '') {
-                $insight = $this->callGeminiDirectly($geminiKey, $summaryPayload);
+                $geminiError = null;
+                $insight = $this->callGeminiDirectly($geminiKey, $summaryPayload, $geminiError);
                 if ($insight !== null) {
                     $insightEngine = 'gemini_direct';
+                } elseif ($geminiError !== null) {
+                    $serviceNotices[] = $geminiError;
                 }
             }
         }
@@ -239,6 +249,29 @@ class AiController extends Controller
 
         $rfEval = collect($evaluationTable)->firstWhere('Model', $modelUsed)
             ?? ($evaluationTable[0] ?? ['Model' => $modelUsed, 'MAE' => 3.636, 'RMSE' => 4.517, 'MAPE (%)' => 22.55, 'sMAPE (%)' => 19.18]);
+
+        $financialContext = [
+            'periode' => $summaryPayload['periode'],
+            'total_pemasukan_rp' => $summaryPayload['total_pemasukan_rp'],
+            'total_pengeluaran_rp' => $summaryPayload['total_pengeluaran_rp'],
+            'laba_bersih_rp' => $summaryPayload['laba_bersih_rp'],
+            'total_piutang_aktif_rp' => $summaryPayload['total_piutang_aktif_rp'],
+        ];
+
+        $persistence = $this->persistInsightHistory([
+            'period_type' => $periodType,
+            'periode' => $summaryPayload['periode'],
+            'reference_date' => $historyEndDate->format('Y-m-d'),
+            'prediction_engine' => $predictionEngine,
+            'insight_engine' => $insightEngine,
+            'model_used' => $modelUsed,
+            'predicted_tomorrow_tx' => $tomorrow ? (float) $tomorrow['prediksi_jumlah_transaksi'] : null,
+            'predicted_tomorrow_galon' => $tomorrow ? (float) $tomorrow['estimasi_total_galon'] : null,
+            'predictions' => $predictions,
+            'insight' => $insight,
+            'financial_context' => $financialContext,
+            'is_refresh' => $isRefresh,
+        ]);
 
         return response()->json([
             'data' => [
@@ -258,16 +291,43 @@ class AiController extends Controller
                 ],
                 'predictions' => $predictions,
                 'insight' => $insight,
-                'financial_context' => [
-                    'periode' => $summaryPayload['periode'],
-                    'total_pemasukan_rp' => $summaryPayload['total_pemasukan_rp'],
-                    'total_pengeluaran_rp' => $summaryPayload['total_pengeluaran_rp'],
-                    'laba_bersih_rp' => $summaryPayload['laba_bersih_rp'],
-                    'total_piutang_aktif_rp' => $summaryPayload['total_piutang_aktif_rp'],
-                ],
+                'financial_context' => $financialContext,
+                'saved_insight_id' => $persistence['saved_id'],
+                'history_count' => $persistence['history_count'],
+                'recent_history' => $persistence['recent_history'],
+                'status_notice' => !empty($serviceNotices) ? implode(' ', array_unique($serviceNotices)) : null,
                 'disclaimer' => 'Hasil analisis ini merupakan estimasi bantuan operasional, bukan angka pembukuan resmi.',
             ],
         ], 200);
+    }
+
+    public function history(Request $request)
+    {
+        $limit = max(1, min(30, (int) $request->query('limit', 10)));
+
+        if (!$this->ensureAiInsightsTable()) {
+            return response()->json([
+                'data' => [],
+                'message' => 'Tabel riwayat analisis AI belum tersedia.',
+            ], 200);
+        }
+
+        try {
+            $rows = AiInsight::orderBy('created_at', 'desc')
+                ->limit($limit)
+                ->get()
+                ->map(fn (AiInsight $row) => $this->serializeHistoryItem($row))
+                ->values();
+
+            return response()->json([
+                'data' => $rows,
+            ], 200);
+        } catch (\Throwable) {
+            return response()->json([
+                'data' => [],
+                'message' => 'Gagal membaca riwayat analisis AI dari database.',
+            ], 200);
+        }
     }
 
     private function buildFinancialInsightPayload(
@@ -505,37 +565,140 @@ class AiController extends Controller
         ];
     }
 
-    private function callGeminiDirectly(string $apiKey, array $payload): ?array
+    private function callGeminiDirectly(string $apiKey, array $payload, ?string &$errorNotice = null): ?array
     {
-        try {
-            $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}";
-            $prompt = "Analisis rekap data keuangan dan prediksi operasional Depot Air Minum Isi Ulang RAJASH berikut dalam JSON dengan field ringkasan_kondisi, analisis_arus_kas, peringatan_piutang, dan rekomendasi_aksi (array 3 string singkat dalam Bahasa Indonesia):\n"
-                . json_encode($payload, JSON_UNESCAPED_UNICODE);
+        $models = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+        $prompt = "Kamu adalah asisten konsultan keuangan bisnis UMKM untuk Depot Air Minum Isi Ulang RAJASH di Banda Aceh. Analisis rekap data keuangan dan prediksi operasional berikut dalam format JSON valid dengan tepat 4 field: ringkasan_kondisi (string 2 kalimat Bahasa Indonesia), analisis_arus_kas (string 2 kalimat), peringatan_piutang (string 1-2 kalimat), dan rekomendasi_aksi (array berisi 3 string saran praktis singkat):\n"
+            . json_encode($payload, JSON_UNESCAPED_UNICODE);
 
-            $resp = Http::timeout(10)->post($endpoint, [
-                'contents' => [
-                    ['parts' => [['text' => $prompt]]],
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.3,
-                    'responseMimeType' => 'application/json',
-                ],
-            ]);
+        $lastStatus = null;
 
-            if (!$resp->successful()) {
-                return null;
+        foreach ($models as $model) {
+            try {
+                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+                $resp = Http::timeout(12)->post($endpoint, [
+                    'contents' => [
+                        ['parts' => [['text' => $prompt]]],
+                    ],
+                    'generationConfig' => [
+                        'temperature' => 0.3,
+                        'responseMimeType' => 'application/json',
+                    ],
+                ]);
+
+                if (!$resp->successful()) {
+                    $lastStatus = $resp->status();
+                    continue;
+                }
+
+                $text = $resp->json('candidates.0.content.parts.0.text');
+                $parsed = json_decode((string) $text, true);
+                if (is_array($parsed) && isset($parsed['ringkasan_kondisi'])) {
+                    return $parsed;
+                }
+            } catch (\Throwable) {
+                $lastStatus = $lastStatus ?? 'timeout';
             }
-
-            $text = $resp->json('candidates.0.content.parts.0.text');
-            $parsed = json_decode((string) $text, true);
-            if (is_array($parsed) && isset($parsed['ringkasan_kondisi'])) {
-                return $parsed;
-            }
-        } catch (\Throwable) {
-            return null;
         }
 
+        $errorNotice = $lastStatus
+            ? "Layanan Gemini API sedang mengalami kendala (status {$lastStatus}), menggunakan ringkasan data internal."
+            : 'Koneksi ke layanan Gemini API gagal, menggunakan ringkasan data internal.';
+
         return null;
+    }
+
+    private function ensureAiInsightsTable(): bool
+    {
+        try {
+            if (Schema::hasTable('ai_insights')) {
+                return true;
+            }
+
+            Schema::create('ai_insights', function (Blueprint $table) {
+                $table->id();
+                $table->string('period_type', 20)->default('monthly');
+                $table->string('periode', 120)->index();
+                $table->date('reference_date')->nullable()->index();
+                $table->string('prediction_engine', 50);
+                $table->string('insight_engine', 50);
+                $table->string('model_used', 100)->default('Random Forest Regressor');
+                $table->decimal('predicted_tomorrow_tx', 8, 2)->nullable();
+                $table->decimal('predicted_tomorrow_galon', 8, 2)->nullable();
+                $table->json('predictions');
+                $table->json('insight');
+                $table->json('financial_context')->nullable();
+                $table->boolean('is_refresh')->default(false);
+                $table->timestamps();
+            });
+
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function persistInsightHistory(array $record): array
+    {
+        if (!$this->ensureAiInsightsTable()) {
+            return [
+                'saved_id' => null,
+                'history_count' => 0,
+                'recent_history' => [],
+            ];
+        }
+
+        try {
+            $saved = null;
+            if (!$record['is_refresh']) {
+                $saved = AiInsight::where('periode', $record['periode'])
+                    ->where('reference_date', $record['reference_date'])
+                    ->where('prediction_engine', $record['prediction_engine'])
+                    ->where('insight_engine', $record['insight_engine'])
+                    ->where('created_at', '>=', Carbon::now()->subMinutes(10))
+                    ->orderBy('created_at', 'desc')
+                    ->first();
+            }
+
+            if ($saved === null) {
+                $saved = AiInsight::create($record);
+            }
+
+            $recentRows = AiInsight::orderBy('created_at', 'desc')
+                ->limit(5)
+                ->get()
+                ->map(fn (AiInsight $row) => $this->serializeHistoryItem($row))
+                ->values()
+                ->all();
+
+            return [
+                'saved_id' => $saved->id,
+                'history_count' => AiInsight::count(),
+                'recent_history' => $recentRows,
+            ];
+        } catch (\Throwable) {
+            return [
+                'saved_id' => null,
+                'history_count' => 0,
+                'recent_history' => [],
+            ];
+        }
+    }
+
+    private function serializeHistoryItem(AiInsight $row): array
+    {
+        return [
+            'id' => $row->id,
+            'period_type' => $row->period_type,
+            'periode' => $row->periode,
+            'reference_date' => $row->reference_date?->format('Y-m-d'),
+            'prediction_engine' => $row->prediction_engine,
+            'insight_engine' => $row->insight_engine,
+            'predicted_tomorrow_tx' => $row->predicted_tomorrow_tx,
+            'predicted_tomorrow_galon' => $row->predicted_tomorrow_galon,
+            'ringkasan_kondisi' => $row->insight['ringkasan_kondisi'] ?? null,
+            'created_at' => $row->created_at?->toISOString(),
+        ];
     }
 
     private function formatShortDateId(string $ymd): string
