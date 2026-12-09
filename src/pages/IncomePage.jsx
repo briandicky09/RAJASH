@@ -16,7 +16,6 @@ import FilterDropdown from '../components/common/FilterDropdown';
 import DateFilter from '../components/common/DateFilter';
 import FormInput from '../components/common/FormInput';
 import CurrencyInput from '../components/common/CurrencyInput';
-import StatusBadge from '../components/common/StatusBadge';
 import Modal from '../components/common/Modal';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import LoadingState from '../components/common/LoadingState';
@@ -308,20 +307,26 @@ const columns = [
   {
     key: 'payment_method',
     header: 'Pembayaran',
-    render: (row) => <StatusBadge status={row.payment_method} />
+    render: (row) => (
+      <span style={{ color: '#111827', fontWeight: 500, whiteSpace: 'nowrap' }}>
+        {row.payment_method}
+      </span>
+    )
   },
   {
     key: 'status',
     header: 'Status',
     render: (row) => {
-      if (row.payment_method === 'Tunai') {
-        return <StatusBadge status="Tunai Diterima" variant="success" />;
-      }
+      const label =
+        row.payment_method === 'Tunai'
+          ? 'Tunai Diterima'
+          : row.status === 'Lunas'
+            ? 'Kredit Lunas'
+            : 'Piutang Aktif';
       return (
-        <StatusBadge
-          status={row.status === 'Lunas' ? 'Kredit Lunas' : 'Piutang Aktif'}
-          variant={row.status === 'Lunas' ? 'success' : 'warning'}
-        />
+        <span style={{ color: '#111827', fontWeight: 500, whiteSpace: 'nowrap' }}>
+          {label}
+        </span>
       );
     }
   },
@@ -453,17 +458,16 @@ return (
                 <span style={{ fontSize: '0.75rem', color: 'var(--rj-text-secondary)' }}>
                   {formatTanggalIndonesia(row.date)}
                 </span>
-                <div className="d-flex flex-wrap gap-1 justify-content-end">
-                  <StatusBadge status={row.payment_method} />
-                  <StatusBadge
-                    status={
-                      row.payment_method === 'Tunai'
-                        ? 'Tunai Diterima'
-                        : row.status === 'Lunas'
-                          ? 'Kredit Lunas'
-                          : 'Piutang Aktif'
-                    }
-                  />
+                <div className="d-flex flex-wrap gap-2 justify-content-end" style={{ fontSize: '0.78rem', color: '#111827', fontWeight: 500 }}>
+                  <span>{row.payment_method}</span>
+                  <span>·</span>
+                  <span>
+                    {row.payment_method === 'Tunai'
+                      ? 'Tunai Diterima'
+                      : row.status === 'Lunas'
+                        ? 'Kredit Lunas'
+                        : 'Piutang Aktif'}
+                  </span>
                 </div>
               </div>
               <div className="fw-semibold" style={{ fontSize: '0.9rem' }}>
