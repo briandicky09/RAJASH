@@ -10,7 +10,9 @@ export default function AppHeader({
   actionButton
 }) {
   const { user, backendInfo } = useAuth();
-  const isDemo = backendInfo?.isDemoFallback || user?.is_demo;
+  const isDemo = Boolean(
+    user?.is_demo || (backendInfo?.lastChecked && backendInfo?.isDemoFallback)
+  );
 
   return (
     <header className="rj-app-header">
@@ -42,17 +44,17 @@ export default function AppHeader({
       </div>
 
       <div className="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
-        {/* Penanda Status Mode Data (Tampilan static / read-only) */}
-        <div
-          className="rj-badge rj-badge-info border-0"
-          style={{ padding: '0.32rem 0.7rem', userSelect: 'none' }}
-        >
-          <Database size={13} weight="fill" />
-          <span className="d-none d-md-inline">
-            {isDemo ? 'Mode Simulasi Data Demo' : 'Terhubung API Backend'}
-          </span>
-          <span className="d-md-none">{isDemo ? 'Data Demo' : 'API Aktif'}</span>
-        </div>
+        {/* Penanda Status Mode Demo (hanya tampil saat mode demo atau tidak terhubung backend) */}
+        {isDemo && (
+          <div
+            className="rj-badge rj-badge-info border-0"
+            style={{ padding: '0.32rem 0.7rem', userSelect: 'none' }}
+          >
+            <Database size={13} weight="fill" />
+            <span className="d-none d-md-inline">Mode Simulasi Data Demo</span>
+            <span className="d-md-none">Data Demo</span>
+          </div>
+        )}
 
         {actionButton}
 
