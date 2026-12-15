@@ -76,7 +76,12 @@ class ReceivableController extends Controller
 
     public function storePayment(StoreReceivablePaymentRequest $request, $id)
     {
-        $receivable = Receivable::findOrFail($id);
+        $receivable = Receivable::find($id);
+        if (!$receivable) {
+            return response()->json([
+                'message' => 'Data piutang tidak ditemukan di database.',
+            ], 404);
+        }
 
         $validated = $request->validated();
 
@@ -103,9 +108,12 @@ class ReceivableController extends Controller
                 'note' => $validated['note'] ?? null,
             ]);
 
-            $newRemaining = max(0, $remaining - $amount);
+            $newRemaining = max(0, round($remaining - $amount, 2));
+            $isLunas = $newRemaining <= 0.01;
+            if ($isLunas) {
+                $newRemaining = 0.0;
+            }
             $newPaid = (float) $receivable->paid_amount + $amount;
-            $isLunas = $newRemaining <= 0;
 
             $receivable->update([
                 'paid_amount' => $newPaid,

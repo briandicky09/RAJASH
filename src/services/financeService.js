@@ -56,6 +56,13 @@ export function getBackendStatus() {
   return backendStatus;
 }
 
+function isDemoSession() {
+  if (getDataModePreference() === 'demo') return true;
+  const token = getStoredToken();
+  const user = getStoredUser();
+  return Boolean(user?.is_demo || (token && String(token).startsWith('demo-token-')));
+}
+
 /* ==========================================================================
    Cache Memori Ringan & Deduplikasi Request (Mencegah Fetch Berulang)
    ========================================================================== */
@@ -840,7 +847,10 @@ export function resetDemoStore() {
         clearFinanceCache();
         return { data: response.data, is_demo: false };
       } catch (err) {
-        if (mode === 'live') throw err;
+        if (!isDemoSession()) {
+          if (err?.isNetworkError) notifyBackendStatus(false);
+          throw err;
+        }
         notifyBackendStatus(false);
       }
     }
@@ -921,7 +931,10 @@ export function resetDemoStore() {
         clearFinanceCache();
         return { success: true };
       } catch (err) {
-        if (mode === 'live') throw err;
+        if (!isDemoSession()) {
+          if (err?.isNetworkError) notifyBackendStatus(false);
+          throw err;
+        }
         notifyBackendStatus(false);
       }
     }
@@ -1053,7 +1066,10 @@ export function resetDemoStore() {
         clearFinanceCache();
         return { data: response.data, is_demo: false };
       } catch (err) {
-        if (mode === 'live') throw err;
+        if (!isDemoSession()) {
+          if (err?.isNetworkError) notifyBackendStatus(false);
+          throw err;
+        }
         notifyBackendStatus(false);
       }
     }
@@ -1088,7 +1104,10 @@ export function resetDemoStore() {
         clearFinanceCache();
         return { success: true };
       } catch (err) {
-        if (mode === 'live') throw err;
+        if (!isDemoSession()) {
+          if (err?.isNetworkError) notifyBackendStatus(false);
+          throw err;
+        }
         notifyBackendStatus(false);
       }
     }
@@ -1177,7 +1196,10 @@ export function resetDemoStore() {
         clearFinanceCache();
         return { data: response.data, is_demo: false };
       } catch (err) {
-        if (mode === 'live') throw err;
+        if (!isDemoSession()) {
+          if (err?.isNetworkError) notifyBackendStatus(false);
+          throw err;
+        }
         notifyBackendStatus(false);
       }
     }
