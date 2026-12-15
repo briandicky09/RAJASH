@@ -98,7 +98,9 @@ class ReceivableController extends Controller
         $randomSuffix = strtoupper(Str::random(4));
         $paymentId = 'PAY-' . $dateFormatted . '-' . $randomSuffix;
 
-        return DB::transaction(function () use ($receivable, $validated, $amount, $remaining, $paymentId) {
+        try {
+            DB::beginTransaction();
+
             ReceivablePayment::create([
                 'id' => $paymentId,
                 'receivable_id' => $receivable->id,
@@ -126,10 +128,23 @@ class ReceivableController extends Controller
                 $receivable->income->update(['status' => 'Lunas']);
             }
 
+            DB::commit();
+
             return response()->json([
                 'message' => 'Pembayaran piutang berhasil dicatat',
                 'data' => $receivable->fresh('payments'),
             ], 201);
-        });
+        } catch (\Throwable $e) {
+            try {
+                DB::rollBack();
+            } catch (\Throwable) {
+                // Abaikan error rollback bila transaksi belum terbuka
+            }
+            error_log('[RAJASH PAYMENT ERROR] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+
+            return response()->json([
+                'message' => 'Gagal mencatat pembayaran piutang: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 }
