@@ -40,8 +40,8 @@ const INITIAL_FORM = {
   date: '2026-11-10',
   water_type: 'Air Mineral',
   quantity: 1,
-  unit_price: 6000,
-  amount: 6000,
+  unit_price: 4000,
+  amount: 4000,
   payment_method: 'Tunai',
   customer_name: '',
   description: ''

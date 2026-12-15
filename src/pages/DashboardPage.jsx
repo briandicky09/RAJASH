@@ -193,7 +193,7 @@ export default function DashboardPage() {
       id: inc.id,
       date: inc.date,
       category: `Penjualan ${inc.water_type || 'Galon'} (${inc.payment_method})`,
-      description: `${inc.customer_name || 'Pelanggan'} - ${inc.quantity || 1} galon @ ${formatRupiah(inc.unit_price || 6000)}`,
+      description: `${inc.customer_name || 'Pelanggan'} - ${inc.quantity || 1} galon @ ${formatRupiah(inc.unit_price || 4000)}`,
       amount: inc.amount,
       status: inc.payment_method === 'Tunai' ? 'Kas Masuk' : 'Piutang Tempo',
       rowType: 'INCOME'

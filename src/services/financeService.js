@@ -806,14 +806,14 @@ export function resetDemoStore() {
       customer_name,
       water_type = 'Air Mineral',
       quantity = 1,
-      unit_price = 6000,
+      unit_price = 4000,
       amount,
       payment_method,
       description
     } = payload;
 
     const numericQty = parseInt(quantity, 10) || 1;
-    const numericUnitPrice = Number(unit_price) || 6000;
+    const numericUnitPrice = Number(unit_price) || 4000;
     // BR-01: Total = kuantitas * harga satuan
     const numericAmount = Number(amount) > 0 ? Number(amount) : numericQty * numericUnitPrice;
 

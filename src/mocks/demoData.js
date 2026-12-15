@@ -4,8 +4,8 @@
  */
 
 export const INITIAL_WATER_TYPES = [
-  { id: 'Mineral', label: 'Air Mineral', defaultPrice: 6000 },
-  { id: 'RO', label: 'Air RO (Reverse Osmosis)', defaultPrice: 7000 }
+  { id: 'Mineral', label: 'Air Mineral', defaultPrice: 4000 },
+  { id: 'RO', label: 'Air RO (Reverse Osmosis)', defaultPrice: 5000 }
 ];
 
 export const WATER_TYPES = INITIAL_WATER_TYPES;
