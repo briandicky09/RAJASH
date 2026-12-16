@@ -1,187 +1,158 @@
 <div align="center">
-
-<img src="public/favicon.svg" alt="RAJASH Logo" width="84" />
-
-<h3>RAJASH — Sistem Pengelolaan Keuangan &amp; Piutang UMKM Depot Air Minum</h3>
-
-[![React](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
-[![Laravel](https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
-[![PHP](https://img.shields.io/badge/PHP-8.3+-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net)
-[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white)](https://getbootstrap.com)
-
-<p>
-  <a href="#cuplikan-antarmuka">Mockup</a> •
-  <a href="#fitur-utama">Fitur Utama</a> •
-  <a href="#alur-pengguna">Alur Pengguna</a> •
-  <a href="#tech-stack--arsitektur">Tech Stack</a> •
-  <a href="#cara-menjalankan">Cara Menjalankan</a> •
-  <a href="#dokumentasi">Dokumentasi</a>
-</p>
-
+  <img src="public/favicon.svg" alt="RAJASH Logo" width="84" />
+  <h1>RAJASH</h1>
+  <p><strong>Full-Stack SME Finance, Receivables &amp; Reporting Platform (Asah 2026 — Dicoding x GoTo Capstone)</strong></p>
+  <p>
+    <a href="#project-overview">Overview</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#tech-stack">Tech Stack</a> ·
+    <a href="#screenshots">Screenshots</a> ·
+    <a href="#installation">Installation</a> ·
+    <a href="#testing">Testing</a>
+  </p>
 </div>
 
 ---
 
-## Tentang RAJASH
+## Project Overview
 
-**RAJASH** adalah aplikasi web full-stack untuk pencatatan pemasukan, pengeluaran operasional, pengelolaan piutang/cicilan pelanggan, serta rekapitulasi laporan keuangan **Depot Air Minum Isi Ulang RAJASH** (Ulee Kareng, Banda Aceh).  
-Dikembangkan dalam program **Asah 2026 - Dicoding x GoTo (Tim A26-CS148)** oleh **Brian Dicky Vanka Andaraneva** (Frontend &amp; UI/UX) dan **Reinald Oryza Apriancahya** (Backend REST API).
-
----
-
-## Cuplikan Antarmuka
-
-<details open>
-<summary><b>Mockup Desktop (<code>1440x900</code>) &amp; Mobile (<code>390x844</code>)</b></summary>
-<br />
-
-| Landing Page | Halaman Login Pemilik |
-| :---: | :---: |
-| ![Mockup Landing Page RAJASH](docs/mockups/mockup-landing.png) | ![Mockup Login RAJASH](docs/mockups/mockup-login.png) |
-
-| Dashboard &amp; Rekapitulasi Keuangan | Pencatatan Pemasukan &amp; Pengeluaran |
-| :---: | :---: |
-| ![Mockup Dashboard RAJASH](docs/mockups/mockup-dashboard.png) | ![Mockup Transaksi RAJASH](docs/mockups/mockup-transaksi.png) |
-
-| Pengelolaan Piutang &amp; Cicilan Pelanggan |
-| :---: |
-| ![Mockup Piutang RAJASH](docs/mockups/mockup-piutang.png) |
-
-</details>
+**RAJASH** is a full-stack financial management, expense tracking, customer receivables (*piutang*), and reporting platform built for **Depot Air Minum Isi Ulang RAJASH** (Ulee Kareng, Banda Aceh). Developed in **Asah 2026 — Dicoding x GoTo (Team A26-CS148)**, it pairs a **React 18 + Vite** SPA frontend with a **Laravel 13 Sanctum REST API** (`/api/v1`) and a **Python** AI/ML microservice (`ai-service/`).
 
 ---
 
-## Fitur Utama
+## Features
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Dashboard, Rekapitulasi &amp; Laporan</h3>
-      <ul>
-        <li><b>Rekapitulasi Periode</b>: Ringkasan Kas Masuk Aktual (<i>Tunai + Pelunasan Piutang</i>), Pengeluaran Operasional, Keuntungan Bersih Kas (<code>BR-04</code>), dan Total Piutang Aktif dalam mode <b>Harian</b>, <b>Mingguan</b>, dan <b>Bulanan</b>.</li>
-        <li><b>Visualisasi Tren &amp; Komposisi</b>: Grafik tren arus kas, rincian penjualan (<i>Air Mineral</i> vs <i>Air RO</i>), dan komposisi pengeluaran per kategori.</li>
-        <li><b>Ekspor Laporan Siap Cetak</b>: Unduh laporan rapi ber-kop RAJASH langsung dalam format <b>PDF (<code>.pdf</code>)</b> dan <b>Excel (<code>.xls</code>)</b>.</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Operasional Kas &amp; Piutang Pelanggan</h3>
-      <ul>
-        <li><b>Pencatatan Pemasukan (<code>FR-INC</code> &amp; <code>FR-DUP</code>)</b>: Penjualan galon <b>Tunai / Lunas</b> maupun <b>Kredit / Belum Lunas</b> yang otomatis membuat catatan piutang, disertai deteksi transaksi duplikat.</li>
-        <li><b>Pengeluaran Operasional (<code>FR-EXP</code>)</b>: Mendukung 6 kategori operasional depot (<i>BBM Becak, Servis Kendaraan, Penggantian Oli, Perbaikan Ban, Pembelian Pasokan Air, Lainnya</i>).</li>
-        <li><b>Manajemen Piutang (<code>FR-RCV</code>)</b>: Pengingat piutang aktif di Dashboard, pencatatan cicilan bertahap/pelunasan penuh, dan pembaruan status otomatis ke <code>Lunas</code>.</li>
-      </ul>
-    </td>
-  </tr>
-</table>
+- **Period Financial Recap & Cashflow (`BR-02` & `BR-04`):** Daily, weekly, and monthly summaries of actual cash inflow (*Cash Sales + Receivables Settlements*), operational expenses, net cash profit, and active receivables.
+- **Income & Credit Receivables (`FR-INC`, `FR-DUP`, `FR-RCV`):** Records cash and credit gallon sales (*Air Mineral* vs *Air RO*), flags potential duplicate transactions, auto-creates receivable ledgers, and tracks partial/full installments until settled (`Lunas`).
+- **Operational Expense Tracking (`FR-EXP`):** Tracks 6 operational categories (*BBM Becak, Servis Kendaraan, Penggantian Oli, Perbaikan Ban, Pembelian Pasokan Air, Lainnya*) with chart visualizations.
+- **PDF & Excel Report Export:** Generates printable RAJASH-branded **PDF** (`jspdf` + `jspdf-autotable`) and **Excel (`.xls`)** financial reports directly from the dashboard.
+- **Offline Demo Fallback:** Includes a `localStorage` demo mode for evaluation without a running backend API.
 
 ---
 
-## Alur Pengguna
+## Tech Stack
 
-```mermaid
-flowchart LR
-    A["Landing & Login\nSanctum Bearer atau Demo"] --> B["Dashboard Keuangan\nHarian · Mingguan · Bulanan"]
-    B --> C["Catat Pemasukan\nTunai atau Kredit Piutang"]
-    B --> D["Catat Pengeluaran\n6 Kategori Operasional"]
-    C --> E["Kelola Piutang\nCicilan hingga Lunas"]
-    B --> F["Ekspor Laporan\nPDF & Excel Rapi"]
-```
-
----
-
-## Tech Stack &amp; Arsitektur
-
-| Lapisan | Teknologi |
+| Layer | Technology |
 | :--- | :--- |
-| **Frontend SPA** | React `18.3` • Vite `5.4` • React Router DOM `v6` • Axios • Bootstrap `5.3` • Phosphor Icons |
-| **Ekspor Laporan** | `jspdf` (`^4.2.1`) • `jspdf-autotable` (`^5.0.9`) • Excel (`.xls`) |
-| **Backend REST API** | Laravel `13.x` • PHP `^8.3` • Laravel Sanctum `^4.0` • Validasi `FormRequest` (`/api/v1/...`) |
+| **Frontend SPA** | React `18.3` · Vite `5.4` · React Router DOM `v6` · Axios · Bootstrap `5.3` · Phosphor Icons |
+| **Report Export** | `jspdf` (`^4.2.1`) · `jspdf-autotable` (`^5.0.9`) · Excel (`.xls`) |
+| **Backend REST API** | Laravel `13.x` · PHP `^8.3` · Laravel Sanctum `^4.0` · `FormRequest` validation (`/api/v1/*`) |
+| **AI Microservice (`ai-service/`)** | Python · FastAPI (`main.py`, `genai_service.py`) · `scikit-learn` / `joblib` (`model_artifacts.joblib`) · optional Gemini insights |
 | **Database** | SQLite / MySQL |
-| **Testing &amp; Tooling** | PHPUnit `^12.5` • Laravel Pint `^1.27` • Laravel Herd Ready |
-
-<details>
-<summary><b>Struktur Direktori Project</b></summary>
-
-```text
-RAJASH/
-├── backend/
-│   ├── app/Http/Controllers/Api/   # Auth, Dashboard, Income, Expense, Receivable
-│   ├── app/Http/Requests/Api/      # FormRequest validasi schema input API
-│   ├── database/                   # Migrasi, DatabaseSeeder & SQLite/MySQL
-│   ├── public/                     # Entry point Laravel & bundle SPA produksi
-│   └── routes/api.php              # Rute REST API /api/v1/...
-├── docs/
-│   └── mockups/                    # Mockup screenshot desktop & mobile
-├── public/                         # Favicon & aset statis landing page
-├── src/
-│   ├── components/                 # SummaryCard, DataTable, FinancialBarChart, AppSidebar, AppHeader
-│   ├── context/                    # AuthContext & ToastContext
-│   ├── mocks/                      # Data simulasi demo (demoData.js)
-│   ├── pages/                      # Landing, Login, Dashboard, Pemasukan, Pengeluaran, Piutang
-│   ├── services/                   # apiClient.js (Axios) & financeService.js
-│   ├── utils/                      # formatters.js & reportExporter.js (PDF & Excel)
-│   ├── App.jsx & main.jsx
-├── API_CONTRACT.md                 # Dokumentasi kontrak REST API (/api/v1)
-├── PRD.md                          # Product Requirements Document
-└── vite.config.js                  # Build SPA ke backend/public
-```
-
-</details>
+| **Testing & Tooling** | PHPUnit `^12.5` · Laravel Pint `^1.27` · Laravel Herd ready |
 
 ---
 
-## Cara Menjalankan
+## Screenshots
 
-### Opsi A — Melalui Laravel Herd (Rekomendasi Lokal)
-1. Pastikan **Laravel Herd** berjalan di Windows dan buka **`http://rajash.test`**.
-2. Jika mengubah kode React frontend, jalankan `npm run build` di root project untuk memperbarui bundle di `backend/public/`.
+| Landing Page | Owner Login |
+| :---: | :---: |
+| ![RAJASH Landing Page](docs/mockups/mockup-landing.png) | ![RAJASH Login](docs/mockups/mockup-login.png) |
 
-### Opsi B — Mode Development Terpisah (Vite + Artisan)
-1. **Backend Laravel (`/backend`):**
-   ```powershell
-   git clone https://github.com/briandicky09/RAJASH.git
-   cd RAJASH/backend
-   composer install
-   cp .env.example .env
-   php artisan key:generate
-   php artisan migrate --seed
-   php artisan serve
-   ```
-2. **Frontend React (root project):**
-   ```powershell
-   npm install
-   cp .env.example .env
-   npm run dev
-   ```
-   Akses aplikasi di `http://localhost:5173` (`VITE_API_BASE_URL=http://localhost:8000/api/v1`).
+| Dashboard &amp; Financial Recap | Income &amp; Expense Ledger |
+| :---: | :---: |
+| ![RAJASH Dashboard](docs/mockups/mockup-dashboard.png) | ![RAJASH Transactions](docs/mockups/mockup-transaksi.png) |
 
-> **Kredensial Pengujian:** Username/Email `owner.rajash` atau `dedy@rajash-depot.id` | Password `rajash2026` *(atau gunakan mode fallback demo `localStorage` dari tombol "Isi Kredensial Demo").*
+| Customer Receivables Management |
+| :---: |
+| ![RAJASH Receivables](docs/mockups/mockup-piutang.png) |
 
 ---
 
-## Pengujian &amp; Build
+## Installation
+
+### Option A — Laravel Herd (Local Windows/macOS)
+
+1. Point Laravel Herd to the project and open `http://rajash.test`.
+2. After modifying React files, run `npm run build` at the root to update the compiled bundle in `backend/public/`.
+
+### Option B — Separate Backend & Frontend Dev Servers
 
 ```powershell
-# Backend API tests
+# 1. Backend Laravel (/backend)
+git clone https://github.com/briandicky09/RAJASH.git
+cd RAJASH/backend
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+
+# 2. Frontend React (project root, new terminal)
+cd ..
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Access the app at `http://localhost:5173`.
+
+---
+
+## Environment Configuration
+
+- **Frontend Root ([`.env.example`](.env.example)):**
+  - `VITE_API_BASE_URL` — Base URL of the Laravel REST API (`http://localhost:8000/api/v1`)
+- **Backend ([`backend/.env.example`](backend/.env.example)):**
+  - `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_URL` — Laravel app settings (`http://localhost:8000`)
+  - `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` — `sqlite` locally or MySQL
+  - `AI_SERVICE_URL`, `AI_SERVICE_TIMEOUT`, `GEMINI_API_KEY` — Optional AI service connection (`http://127.0.0.1:8001`)
+- **AI Service ([`ai-service/.env.example`](ai-service/.env.example)):**
+  - `GEMINI_API_KEY` — Optional Google Gemini API key for `/generate-insight`
+  - `PORT` — Service port (`8001`)
+
+---
+
+## Usage
+
+1. Sign in via `/login` using seeded backend credentials or click **"Isi Kredensial Demo"** for `localStorage` fallback mode:
+   - **Username / Email:** `owner.rajash` or `dedy@rajash-depot.id`
+   - **Password:** `rajash2026`
+2. Switch between **Harian**, **Mingguan**, and **Bulanan** periods on the Dashboard, record cash/credit gallon sales under **Pemasukan**, log expenses under **Pengeluaran**, manage installments under **Piutang**, and export **PDF** or **Excel** reports.
+
+---
+
+## Testing
+
+```powershell
+# Backend PHPUnit tests
 cd backend
 php artisan test
 
-# Frontend production bundle
-npm run build
+# Frontend production build (Vercel target)
+cd ..
+npm run build:vercel
+```
+
+**Verified Locally in Audit Session:**
+- `backend` `php artisan test`: `2 passed (2 assertions)` (`0.89s`)
+- `npm run build:vercel`: passed (`5057` modules transformed, built in `27.64s`)
+
+---
+
+## Project Structure
+
+```text
+RAJASH/
+├── ai-service/                 # Python AI microservice (main.py, genai_service.py, model_artifacts.joblib)
+├── backend/                    # Laravel 13 Sanctum REST API (/api/v1/*), migrations, seeders & PHPUnit tests
+├── dataset/                    # Training / reference dataset files
+├── dist/                       # Prebuilt Vercel output directory
+├── docs/
+│   ├── mockups/                # Desktop & mobile UI mockups
+│   └── screenshots/            # Raw desktop & mobile viewport captures
+├── public/                     # Favicon & static landing assets
+├── src/                        # React 18 SPA (components, context, mocks, pages, services, utils)
+├── API_CONTRACT.md & PRD.md
+└── vite.config.js & vercel.json
 ```
 
 ---
 
-## Dokumentasi
+## Authors & Team Attribution
 
-- [PRD.md](PRD.md) — Kebutuhan produk &amp; aturan bisnis keuangan depot (`BR-*`, `FR-*`).
-- [API_CONTRACT.md](API_CONTRACT.md) — Spesifikasi kontrak endpoint REST `/api/v1/...`.
-- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Ringkasan konteks arsitektur &amp; status pengembangan.
-
-<div align="center">
-  <br />
-  <img src="public/favicon.svg" alt="RAJASH Icon" width="40" />
-  <br />
-  <sub>Built with React, Vite &amp; Laravel — UMKM Depot Air Minum RAJASH (Asah 2026 A26-CS148)</sub>
-</div>
+Developed under **Asah 2026 — Dicoding x GoTo (Team A26-CS148)**:
+- **Brian Dicky Vanka Andaraneva** — Informatics Student at UPN "Veteran" Jawa Timur *(Frontend & UI/UX)*  
+  - GitHub: [github.com/briandicky09](https://github.com/briandicky09)  
+  - LinkedIn: [linkedin.com/in/briandicky](https://www.linkedin.com/in/briandicky/)
+- **Reinald Oryza Apriancahya** — *(Backend REST API)*
