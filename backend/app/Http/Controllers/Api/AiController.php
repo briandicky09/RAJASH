@@ -567,37 +567,77 @@ class AiController extends Controller
 
     private function callGeminiDirectly(string $apiKey, array $payload, ?string &$errorNotice = null): ?array
     {
-        $models = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+        // Urutan prioritas model yang aktif & tervalidasi untuk API key tanpa memicu 404/timeout panjang
+        $models = [
+            'gemini-3.5-flash-lite',
+            'gemini-flash-lite-latest',
+            'gemini-3.1-flash-lite',
+            'gemini-3-flash-preview',
+            'gemini-flash-latest',
+        ];
         $prompt = "Kamu adalah asisten konsultan keuangan bisnis UMKM untuk Depot Air Minum Isi Ulang RAJASH di Banda Aceh. Analisis rekap data keuangan dan prediksi operasional berikut dalam format JSON valid dengan tepat 4 field: ringkasan_kondisi (string 2 kalimat Bahasa Indonesia), analisis_arus_kas (string 2 kalimat), peringatan_piutang (string 1-2 kalimat), dan rekomendasi_aksi (array berisi 3 string saran praktis singkat):\n"
             . json_encode($payload, JSON_UNESCAPED_UNICODE);
 
         $lastStatus = null;
+        $deadline = microtime(true) + 18.0; // Jaga total durasi di bawah batas Vercel (30s) & Axios (25s)
 
-        foreach ($models as $model) {
-            try {
-                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
-                $resp = Http::timeout(12)->post($endpoint, [
-                    'contents' => [
-                        ['parts' => [['text' => $prompt]]],
-                    ],
-                    'generationConfig' => [
-                        'temperature' => 0.3,
-                        'responseMimeType' => 'application/json',
-                    ],
-                ]);
-
-                if (!$resp->successful()) {
-                    $lastStatus = $resp->status();
-                    continue;
+        $attemptModels = function (array $candidateModels) use ($apiKey, $prompt, $deadline, &$lastStatus): ?array {
+            foreach ($candidateModels as $model) {
+                $remaining = $deadline - microtime(true);
+                if ($remaining < 2.0) {
+                    break;
                 }
 
-                $text = $resp->json('candidates.0.content.parts.0.text');
-                $parsed = json_decode((string) $text, true);
-                if (is_array($parsed) && isset($parsed['ringkasan_kondisi'])) {
-                    return $parsed;
+                $perRequestTimeout = max(3, min(7, (int) floor($remaining)));
+
+                try {
+                    $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+                    $resp = Http::connectTimeout(3)
+                        ->timeout($perRequestTimeout)
+                        ->post($endpoint, [
+                            'contents' => [
+                                ['parts' => [['text' => $prompt]]],
+                            ],
+                            'generationConfig' => [
+                                'temperature' => 0.3,
+                                'responseMimeType' => 'application/json',
+                            ],
+                        ]);
+
+                    if (!$resp->successful()) {
+                        $lastStatus = $resp->status();
+                        continue;
+                    }
+
+                    $text = $resp->json('candidates.0.content.parts.0.text');
+                    $cleanText = trim((string) $text);
+                    if (preg_match('/```(?:json)?\s*([\s\S]*?)\s*```/i', $cleanText, $matches)) {
+                        $cleanText = trim($matches[1]);
+                    }
+
+                    $parsed = json_decode($cleanText, true);
+                    if (is_array($parsed) && isset($parsed['ringkasan_kondisi'])) {
+                        return $parsed;
+                    }
+                } catch (\Throwable) {
+                    $lastStatus = $lastStatus ?? 'timeout';
                 }
-            } catch (\Throwable) {
-                $lastStatus = $lastStatus ?? 'timeout';
+            }
+
+            return null;
+        };
+
+        $result = $attemptModels($models);
+        if ($result !== null) {
+            return $result;
+        }
+
+        // Jika masih terkena gangguan sementara (503/429) dan masih ada sisa waktu, coba ulang cepat model tercepat
+        if (in_array($lastStatus, [503, 429], true) && ($deadline - microtime(true)) >= 5.0) {
+            usleep(350000);
+            $retryResult = $attemptModels(['gemini-flash-lite-latest', 'gemini-3.5-flash-lite']);
+            if ($retryResult !== null) {
+                return $retryResult;
             }
         }
 

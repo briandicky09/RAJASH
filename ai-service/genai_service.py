@@ -32,17 +32,34 @@ def generate_financial_insight(payload: dict) -> dict:
     serta langkah persiapan stok/operasional menghadapi prediksi pesanan ke depan.
     """
 
-    model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
-
-    response = client.models.generate_content(
-        model=model_name,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            response_mime_type="application/json",
-            response_schema=FinancialInsightOutput,
-            temperature=0.3,
-        ),
+    preferred = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    candidate_models = list(
+        dict.fromkeys(
+            [
+                preferred,
+                "gemini-3.5-flash-lite",
+                "gemini-flash-lite-latest",
+                "gemini-3.1-flash-lite",
+                "gemini-3-flash-preview",
+            ]
+        )
     )
 
-    return json.loads(response.text)
+    last_error = None
+    for model_name in candidate_models:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    response_mime_type="application/json",
+                    response_schema=FinancialInsightOutput,
+                    temperature=0.3,
+                ),
+            )
+            return json.loads(response.text)
+        except Exception as exc:
+            last_error = exc
+
+    raise RuntimeError(f"Semua model Gemini gagal merespons: {last_error}")
