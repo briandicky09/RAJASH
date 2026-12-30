@@ -50,11 +50,12 @@ class ExpenseController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search, $likeOp) {
-                $q->where('category', $likeOp, "%{$search}%")
-                  ->orWhere('description', $likeOp, "%{$search}%")
-                  ->orWhere('raw_jenis', $likeOp, "%{$search}%");
+            $escaped = addcslashes((string) $request->search, '\\%_');
+            $pattern = "%{$escaped}%";
+            $query->where(function ($q) use ($pattern, $likeOp) {
+                $q->whereRaw("category {$likeOp} ? ESCAPE '\\'", [$pattern])
+                  ->orWhereRaw("description {$likeOp} ? ESCAPE '\\'", [$pattern])
+                  ->orWhereRaw("raw_jenis {$likeOp} ? ESCAPE '\\'", [$pattern]);
             });
         }
 

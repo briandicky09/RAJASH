@@ -49,10 +49,11 @@ class ReceivableController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search, $likeOp) {
-                $q->where('customer_name', $likeOp, "%{$search}%")
-                  ->orWhere('description', $likeOp, "%{$search}%");
+            $escaped = addcslashes((string) $request->search, '\\%_');
+            $pattern = "%{$escaped}%";
+            $query->where(function ($q) use ($pattern, $likeOp) {
+                $q->whereRaw("customer_name {$likeOp} ? ESCAPE '\\'", [$pattern])
+                  ->orWhereRaw("description {$likeOp} ? ESCAPE '\\'", [$pattern]);
             });
         }
 
@@ -76,23 +77,8 @@ class ReceivableController extends Controller
 
     public function storePayment(StoreReceivablePaymentRequest $request, $id)
     {
-        $receivable = Receivable::find($id);
-        if (!$receivable) {
-            return response()->json([
-                'message' => 'Data piutang tidak ditemukan di database.',
-            ], 404);
-        }
-
         $validated = $request->validated();
-
         $amount = (float) $validated['amount'];
-        $remaining = (float) $receivable->remaining_amount;
-
-        if ($amount > $remaining) {
-            throw ValidationException::withMessages([
-                'amount' => ["Nominal pembayaran (Rp " . number_format($amount, 0, ',', '.') . ") melebihi sisa piutang (Rp " . number_format($remaining, 0, ',', '.') . ")."],
-            ]);
-        }
 
         $dateFormatted = Carbon::parse($validated['payment_date'])->format('Ymd');
         $randomSuffix = strtoupper(Str::random(4));
@@ -100,6 +86,24 @@ class ReceivableController extends Controller
 
         try {
             DB::beginTransaction();
+
+            $receivable = Receivable::whereKey($id)->lockForUpdate()->first();
+            if (!$receivable) {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'Data piutang tidak ditemukan di database.',
+                ], 404);
+            }
+
+            $remaining = (float) $receivable->remaining_amount;
+            if ($amount > $remaining) {
+                DB::rollBack();
+
+                throw ValidationException::withMessages([
+                    'amount' => ["Nominal pembayaran (Rp " . number_format($amount, 0, ',', '.') . ") melebihi sisa piutang (Rp " . number_format($remaining, 0, ',', '.') . ")."],
+                ]);
+            }
 
             ReceivablePayment::create([
                 'id' => $paymentId,
@@ -134,6 +138,8 @@ class ReceivableController extends Controller
                 'message' => 'Pembayaran piutang berhasil dicatat',
                 'data' => $receivable->fresh('payments'),
             ], 201);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             try {
                 DB::rollBack();
