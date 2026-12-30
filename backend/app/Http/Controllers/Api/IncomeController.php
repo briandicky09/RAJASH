@@ -51,13 +51,14 @@ class IncomeController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search, $likeOp) {
-                $q->where('id', $likeOp, "%{$search}%")
-                  ->orWhere('customer_name', $likeOp, "%{$search}%")
-                  ->orWhere('raw_customer_name', $likeOp, "%{$search}%")
-                  ->orWhere('description', $likeOp, "%{$search}%")
-                  ->orWhere('water_type', $likeOp, "%{$search}%");
+            $escaped = addcslashes((string) $request->search, '\\%_');
+            $pattern = "%{$escaped}%";
+            $query->where(function ($q) use ($pattern, $likeOp) {
+                $q->where('id', $likeOp, $pattern)
+                  ->orWhere('customer_name', $likeOp, $pattern)
+                  ->orWhere('raw_customer_name', $likeOp, $pattern)
+                  ->orWhere('description', $likeOp, $pattern)
+                  ->orWhere('water_type', $likeOp, $pattern);
             });
         }
 
@@ -119,9 +120,12 @@ class IncomeController extends Controller
             ->where('amount', $amount);
 
         if (!empty($customerName)) {
-            $query->where(function ($q) use ($customerName) {
-                $q->where('customer_name', 'like', "%{$customerName}%")
-                  ->orWhere('raw_customer_name', 'like', "%{$customerName}%");
+            $likeOp = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $escaped = addcslashes($customerName, '\\%_');
+            $pattern = "%{$escaped}%";
+            $query->where(function ($q) use ($pattern, $likeOp) {
+                $q->where('customer_name', $likeOp, $pattern)
+                  ->orWhere('raw_customer_name', $likeOp, $pattern);
             });
         }
 
@@ -167,43 +171,60 @@ class IncomeController extends Controller
             ? (str_starts_with($userDesc, $incomeId) ? $userDesc : "{$incomeId} • {$userDesc}")
             : "{$incomeId} • {$defaultDetail}";
 
-        $income = Income::create([
-            'id' => $incomeId,
-            'date' => $validated['date'],
-            'customer_name' => $customerName,
-            'raw_customer_name' => $customerName,
-            'water_type' => $waterType,
-            'ro_quantity' => $roQty,
-            'bs_quantity' => $bsQty,
-            'ro_price' => $validated['ro_price'] ?? 5000.00,
-            'bs_price' => $validated['bs_price'] ?? 4000.00,
-            'quantity' => $totalQty > 0 ? $totalQty : 1,
-            'unit_price' => $validated['unit_price'] ?? ($totalQty > 0 ? $validated['amount'] / $totalQty : 0),
-            'amount' => $validated['amount'],
-            'payment_method' => $paymentMethod,
-            'status' => $status,
-            'description' => $finalDescription,
-            'data_source' => 'application',
-            'raw_reference' => $incomeId,
-        ]);
-
-        // Otomatis buat entitas piutang jika Kredit
-        if ($paymentMethod === 'Kredit' && $income->amount > 0) {
-            $receivableId = 'RCV-' . $dateFormatted . '-' . $nextOrderNum;
-            Receivable::create([
-                'id' => $receivableId,
-                'income_id' => $income->id,
-                'customer_name' => $income->customer_name,
-                'transaction_date' => $income->date,
-                'date' => $income->date,
-                'total_amount' => $income->amount,
-                'paid_amount' => 0,
-                'remaining_amount' => $income->amount,
-                'status' => 'Belum Lunas',
-                'description' => $income->description,
+        $income = DB::transaction(function () use (
+            $incomeId,
+            $validated,
+            $customerName,
+            $waterType,
+            $roQty,
+            $bsQty,
+            $totalQty,
+            $paymentMethod,
+            $status,
+            $finalDescription,
+            $dateFormatted,
+            $nextOrderNum
+        ) {
+            $income = Income::create([
+                'id' => $incomeId,
+                'date' => $validated['date'],
+                'customer_name' => $customerName,
+                'raw_customer_name' => $customerName,
+                'water_type' => $waterType,
+                'ro_quantity' => $roQty,
+                'bs_quantity' => $bsQty,
+                'ro_price' => $validated['ro_price'] ?? 5000.00,
+                'bs_price' => $validated['bs_price'] ?? 4000.00,
+                'quantity' => $totalQty > 0 ? $totalQty : 1,
+                'unit_price' => $validated['unit_price'] ?? ($totalQty > 0 ? $validated['amount'] / $totalQty : 0),
+                'amount' => $validated['amount'],
+                'payment_method' => $paymentMethod,
+                'status' => $status,
+                'description' => $finalDescription,
                 'data_source' => 'application',
+                'raw_reference' => $incomeId,
             ]);
-        }
+
+            // Otomatis buat entitas piutang jika Kredit
+            if ($paymentMethod === 'Kredit' && $income->amount > 0) {
+                $receivableId = 'RCV-' . $dateFormatted . '-' . $nextOrderNum;
+                Receivable::create([
+                    'id' => $receivableId,
+                    'income_id' => $income->id,
+                    'customer_name' => $income->customer_name,
+                    'transaction_date' => $income->date,
+                    'date' => $income->date,
+                    'total_amount' => $income->amount,
+                    'paid_amount' => 0,
+                    'remaining_amount' => $income->amount,
+                    'status' => 'Belum Lunas',
+                    'description' => $income->description,
+                    'data_source' => 'application',
+                ]);
+            }
+
+            return $income;
+        });
 
         return response()->json([
             'message' => 'Pemasukan berhasil dicatat',
@@ -237,13 +258,15 @@ class IncomeController extends Controller
 
     public function destroy($id)
     {
-        $income = Income::findOrFail($id);
-        
-        if ($income->receivable) {
-            $income->receivable->delete();
-        }
+        DB::transaction(function () use ($id) {
+            $income = Income::findOrFail($id);
 
-        $income->delete();
+            if ($income->receivable) {
+                $income->receivable->delete();
+            }
+
+            $income->delete();
+        });
 
         return response()->json([
             'message' => 'Pemasukan berhasil dihapus',
