@@ -25,7 +25,7 @@ class ApiSecurityAndReceivablesTest extends TestCase
 
     public function test_expense_and_receivable_search_escapes_like_wildcards(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['username' => 'tester_like']);
         Sanctum::actingAs($user);
 
         Expense::create([
@@ -81,7 +81,7 @@ class ApiSecurityAndReceivablesTest extends TestCase
 
     public function test_receivable_payment_rejects_overpayment_with_422_and_accepts_partial_payment(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['username' => 'tester_pay']);
         Sanctum::actingAs($user);
 
         Receivable::create([
