@@ -1,0 +1,30 @@
+name: Scheduled Maintenance & Health
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-health:
+    uses: briandicky09/.github/.github/workflows/reusable-repo-health.yml@main
+    with:
+      check_lockfiles: true
+      fail_on_missing_docs: true
+
+  backend-maintenance:
+    uses: briandicky09/.github/.github/workflows/reusable-laravel.yml@main
+    with:
+      php_version: "8.4"
+      working_directory: "backend"
+      run_audit: true
+      fail_on_audit: false
+      setup_sqlite: true
+      test_command: "php artisan test --no-ansi"

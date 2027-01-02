@@ -51,14 +51,14 @@ class IncomeController extends Controller
         }
 
         if ($request->filled('search')) {
-            $escaped = addcslashes((string) $request->search, '\\%_');
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $request->search);
             $pattern = "%{$escaped}%";
             $query->where(function ($q) use ($pattern, $likeOp) {
-                $q->where('id', $likeOp, $pattern)
-                  ->orWhere('customer_name', $likeOp, $pattern)
-                  ->orWhere('raw_customer_name', $likeOp, $pattern)
-                  ->orWhere('description', $likeOp, $pattern)
-                  ->orWhere('water_type', $likeOp, $pattern);
+                $q->whereRaw("id {$likeOp} ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("customer_name {$likeOp} ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("raw_customer_name {$likeOp} ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("description {$likeOp} ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("water_type {$likeOp} ? ESCAPE '!'", [$pattern]);
             });
         }
 
@@ -121,11 +121,11 @@ class IncomeController extends Controller
 
         if (!empty($customerName)) {
             $likeOp = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $escaped = addcslashes($customerName, '\\%_');
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $customerName);
             $pattern = "%{$escaped}%";
             $query->where(function ($q) use ($pattern, $likeOp) {
-                $q->where('customer_name', $likeOp, $pattern)
-                  ->orWhere('raw_customer_name', $likeOp, $pattern);
+                $q->whereRaw("customer_name {$likeOp} ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("raw_customer_name {$likeOp} ? ESCAPE '!'", [$pattern]);
             });
         }
 
